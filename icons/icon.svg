@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <title>Centje</title>
+  <rect width="512" height="512" rx="112" fill="#111112"/>
+  <g transform="translate(-19 0)">
+  <path d="M349.3 162.7A132 132 0 1 0 349.3 349.3" fill="none" stroke="#c4f02c" stroke-width="64" stroke-linecap="round"/>
+  <circle cx="392" cy="256" r="34" fill="#c4f02c"/>
+  </g>
+</svg>
