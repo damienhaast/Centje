@@ -2142,7 +2142,6 @@ function act(a, el) {
     case 'car-in': return carTx('in');
     case 'car-more': V.cAll = !V.cAll; return render();
     case 'car-done': V.cDone = !V.cDone; return render();
-    case 'car-info': return carInfoSheet();
     case 'todo': return todoSheet(S.todo.find(x => x.id === el.dataset.v));
     case 'todo-ok': return todoToggle(el.dataset.v);
     case 'wish': return wishSheet(S.wish.find(x => x.id === el.dataset.v));

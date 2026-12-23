@@ -35,7 +35,6 @@ function vAuto() {
 
   const open = openTodos(), done = S.todo.filter(x => x.status === 'done');
   const wish = [...S.wish].sort((a, b) => (a.price ?? 1e9) - (b.price ?? 1e9)), wt = wish.reduce((s, w) => s + (w.price || 0), 0);
-  const info = [['Kenteken', esc(c.plate)], ['Kilometerstand', esc(c.km)], ['APK geldig tot', c.apk ? dayY(c.apk) + (c.apk < t ? ' (verlopen)' : '') : ''], ['Laatste grote beurt', c.beurt ? dayY(c.beurt) : '']];
 
   return `<div class="au">
   <div class="au-c">
@@ -65,10 +64,6 @@ function vAuto() {
       <div class="card-h"><h3>Wensenlijst</h3><button class="lnk" data-act="wish">${icon('plus', 'i xs')} Wens</button></div>
       ${wish.length ? `<div class="list">${wish.map(w => `<button class="row" data-act="wish" data-v="${w.id}"><span class="av">${icon(CAR_PARTS[w.part][1], 'i s')}</span><span class="rt"><b>${esc(w.name)}</b><small>${CAR_PARTS[w.part][0]}${w.link ? ' · met link' : ''}</small></span><span class="amt">${w.price != null ? eur(w.price) : '<span class="ph">geen prijs</span>'}</span></button>`).join('')}</div>
         <div class="au-t"><span>Samen</span><b>${eur(wt)}</b></div>` : '<div class="empty">Dingen die je nog wilt kopen.</div>'}
-    </section>
-    <section class="card tight o2">
-      <div class="card-h"><h3>Autogegevens</h3><button class="lnk" data-act="car-info">Aanpassen</button></div>
-      <div class="au-i">${info.map(([k, v]) => `<div><span>${k}</span><b>${v || '—'}</b></div>`).join('')}</div>
     </section>
   </div></div>`;
 }
@@ -106,15 +101,6 @@ function carxSheet(x) {
     fields: [{ k: 'name', label: 'Titel', val: x.name, req: 'Geef het een titel' }, { k: 'amount', label: 'Bedrag', type: 'amt', val: x.amount, req: 'Vul een bedrag in' }, { k: 'date', label: 'Datum', type: 'date', val: x.date, req: 'Kies een datum' }],
     chips: [{ k: 'part', label: 'Onderdeel', val: x.part, opts: partOpts(COST_PARTS) }], note: 'Deze kosten staan alleen bij Auto en tellen niet mee in je saldo.',
     onSave: v => putItem('carx', { id: x.id, ...v }), onDel: () => dropItem('carx', x.id)
-  });
-}
-function carInfoSheet() {
-  const c = S.set.car;
-  formSheet({
-    title: 'Autogegevens',
-    fields: [{ k: 'name', label: 'Auto', val: c.name, ph: 'Merk en model', max: 60 }, { k: 'plate', label: 'Kenteken', val: c.plate, max: 12 }, { k: 'km', label: 'Km-stand', val: c.km, max: 12 }, { k: 'apk', label: 'APK tot', type: 'date', val: c.apk }, { k: 'beurt', label: 'Grote beurt', type: 'date', val: c.beurt }],
-    note: 'Verzekering en wegenbelasting zet je bij Vast, met categorie Auto. Dan tellen ze hier vanzelf mee.',
-    onSave: v => { S.set.car = normCar(v); }
   });
 }
 /* Autobestand (bijvoorbeeld uit Notion): voegt toe wat er nog niet staat, de rest blijft zoals het is */
