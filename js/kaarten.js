@@ -12,6 +12,11 @@ const HOME = {
 };
 const HOME_DEF = ['flow', 'acc', 'soon', 'budget', 'goals', 'in', 'out'];
 const normHome = l => (Array.isArray(l) ? [...new Set(l)].filter(k => typeof k === 'string' && Object.hasOwn(HOME, k)) : null);
+/* Breedte op de computer, in zesden van een rij. Zo passen de kaarten altijd precies naast elkaar. */
+const WIDTHS = { 2: ['⅓', 'een derde'], 3: ['½', 'de helft'], 4: ['⅔', 'twee derde'], 6: ['1', 'hele rij'] };
+const W_DEF = { flow: 4, in: 3, out: 3 };
+const normHomeW = w => Object.fromEntries(Object.keys(HOME).filter(k => WIDTHS[w?.[k]]).map(k => [k, +w[k]]));
+const wOf = k => S.set.homeW[k] || W_DEF[k] || 2;
 const homeIds = () => (S.set.home || HOME_DEF).filter(k => k !== 'todo' || S.set.auto);
 const homeEditBtn = () => `<button class="btn ghost full" data-act="home-edit">${icon('sliders', 'i s')} Kaarten aanpassen</button>`;
 
@@ -37,13 +42,92 @@ function homeCards(cards, inP) {
   return homeIds().map(k => [k, all[k]()]).filter(([, h]) => h);
 }
 
-/* Computer: Cashflow is breed, met de kaart die erna komt (standaard Rekeningen) er smal naast */
+/* Rijen vullen: past een kaart niet meer, dan begint een nieuwe rij. Wat in een rij overblijft gaat naar de smalste kaarten. */
+function homeSpans(ids) {
+  const out = {}; let line = [], used = 0;
+  const flush = () => { while (line.length && used < 6) { const k = line.reduce((a, b) => out[b] < out[a] ? b : a); out[k]++; used++; } line = []; used = 0; };
+  ids.forEach(k => { const w = wOf(k); if (used + w > 6) flush(); out[k] = w; line.push(k); used += w; });
+  flush(); return out;
+}
+function setHome(ids) { S.set.home = S.set.home?.includes('todo') && !S.set.auto && !ids.includes('todo') ? [...ids, 'todo'] : [...ids]; save(); render(); }
+
+/* ============ Computer: slepen en schalen op het dashboard zelf ============ */
 function deskCards(l) {
-  const box = ([k, h]) => `<div class="hc h-${k}">${h}</div>`, i = l.findIndex(([k]) => k === 'flow');
-  return l.map((c, j) => i > -1 && j === i + 1 ? '' : j !== i ? box(c) : l[i + 1] ? `<div class="dcols">${box(c)}${box(l[i + 1])}</div>` : `<div class="dcols solo">${box(c)}</div>`).join('');
+  const html = Object.fromEntries(l), ids = V.edit ? homeIds() : l.map(([k]) => k), sp = homeSpans(ids);
+  const bar = k => `<div class="hc-bar"><button type="button" class="hc-b" data-hmove="${k}" aria-label="${HOME[k][0]} verplaatsen: sleep, of gebruik de pijltjes">${icon('transfer', 'i s')}</button>
+      ${Object.entries(WIDTHS).map(([w, [t, n]]) => `<button type="button" class="hc-b ${wOf(k) === +w ? 'on' : ''}" data-hw="${w}" aria-pressed="${wOf(k) === +w}" aria-label="${HOME[k][0]}: ${n}" title="${n}">${t}</button>`).join('')}
+      <button type="button" class="hc-b" data-hoff="${k}" aria-label="${HOME[k][0]} verbergen" title="Verbergen">${icon('eyeOff', 'i s')}</button></div><span class="hc-rs" title="Sleep om de breedte te wijzigen"></span>`;
+  const cards = ids.map(k => `<div class="hc" data-id="${k}" style="grid-column:span ${sp[k]}"><div class="hc-c" ${V.edit ? 'inert' : ''}>${html[k] || `<section class="card tight"><div class="card-h"><h3>${HOME[k][0]}</h3></div><div class="empty">In deze periode leeg.</div></section>`}</div>${V.edit ? bar(k) : ''}</div>`).join('');
+  if (!V.edit) return `<div class="hcards">${cards}</div>${homeEditBtn()}`;
+  const off = Object.keys(HOME).filter(k => !ids.includes(k) && (k !== 'todo' || S.set.auto));
+  return `<div class="hcards edit">${cards}</div>
+    <div class="hc-dock"><div class="hc-add">${off.length ? off.map(k => `<button type="button" class="chip" data-hon="${k}">${icon('plus', 'i xs')}${HOME[k][0]}</button>`).join('') : '<span>Alle kaarten staan op je overzicht.</span>'}</div>
+      <button class="btn sec" data-hdef="1">Standaard</button><button class="btn pri" data-act="home-edit">Klaar</button></div>`;
+}
+function bindHomeEdit() {
+  const box = $('.hcards.edit'); if (!box) return;
+  const now = () => [...box.children].map(x => x.dataset.id);
+  const setW = (k, w) => { S.set.homeW = normHomeW({ ...S.set.homeW, [k]: w }); };
+  // Nieuwe plekken en breedtes toepassen; elke kaart glijdt van zijn oude naar zijn nieuwe plek
+  const place = (change, skip) => {
+    const el = [...box.children], was = el.map(x => x.getBoundingClientRect()); change();
+    const sp = homeSpans(now()); el.forEach(x => { x.style.gridColumn = 'span ' + sp[x.dataset.id]; });
+    if (!REDUCE) el.forEach((x, i) => { if (x === skip) return; const b = x.getBoundingClientRect(), dx = was[i].x - b.x, dy = was[i].y - b.y; if (dx || dy) x.animate([{ transform: `translate(${dx}px,${dy}px)` }, { transform: 'none' }], { duration: 220, easing: 'cubic-bezier(.22,1,.36,1)' }); });
+  };
+  const track = (e, move, end) => {
+    const m = ev => { if (ev.pointerId === e.pointerId) move(ev); };
+    const u = ev => { if (ev.pointerId !== e.pointerId) return; removeEventListener('pointermove', m); removeEventListener('pointerup', u); removeEventListener('pointercancel', u); end(); };
+    addEventListener('pointermove', m); addEventListener('pointerup', u); addEventListener('pointercancel', u);
+  };
+  box.parentNode.onclick = e => {
+    const b = e.target.closest('[data-hw],[data-hoff],[data-hon],[data-hdef]'); if (!b) return;
+    if (b.dataset.hw) { setW(b.closest('.hc').dataset.id, +b.dataset.hw); save(); render(); }
+    else if (b.dataset.hoff) setHome(homeIds().filter(k => k !== b.dataset.hoff));
+    else if (b.dataset.hon) setHome([...homeIds(), b.dataset.hon]);
+    else { S.set.home = null; S.set.homeW = {}; save(); render(); }
+  };
+  box.onkeydown = e => {
+    const g = e.target.closest('[data-hmove]'), d = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 }[e.key]; if (!g || !d) return;
+    e.preventDefault(); const ids = homeIds(), k = g.dataset.hmove, i = ids.indexOf(k), j = i + d; if (j < 0 || j >= ids.length) return;
+    [ids[i], ids[j]] = [ids[j], ids[i]]; setHome(ids); $(`[data-hmove="${k}"]`)?.focus();
+  };
+  box.onpointerdown = e => {
+    const c = e.target.closest('.hc'); if (!c || e.button || e.target.closest('[data-hw],[data-hoff]')) return;
+    if (e.pointerType === 'touch' && !e.target.closest('[data-hmove],.hc-rs')) return;   // met je vinger ernaast blijft scrollen
+    e.preventDefault(); const k = c.dataset.id;
+    if (e.target.closest('.hc-rs')) {
+      // Schalen: de rand springt naar de dichtstbijzijnde vaste breedte
+      const col = (box.clientWidth + 16) / 6, x0 = e.clientX, w0 = c.offsetWidth; c.classList.add('size');
+      return track(e, ev => {
+        const want = (w0 + ev.clientX - x0) / col, w = +Object.keys(WIDTHS).reduce((a, b) => Math.abs(b - want) < Math.abs(a - want) ? b : a);
+        if (w === wOf(k)) return; place(() => setW(k, w), c);
+        c.querySelectorAll('[data-hw]').forEach(b => b.classList.toggle('on', +b.dataset.hw === w));
+      }, () => { c.classList.remove('size'); save(); render(); });
+    }
+    let g = null, x = e.clientX, y = e.clientY, over = null, lock = 0, raf = 0; const r = c.getBoundingClientRect(), ox = x - r.x, oy = y - r.y, x0 = x, y0 = y, start = now().join();
+    const step = () => {
+      raf = requestAnimationFrame(step);
+      const v = y < 90 ? -(90 - y) / 6 : y > innerHeight - 90 ? (y - innerHeight + 90) / 6 : 0;   // langs de rand: meescrollen
+      if (v) lenis ? lenis.scrollTo(scrollY + v, { immediate: true }) : scrollBy(0, v);
+      const t = document.elementFromPoint(x, y)?.closest('.hcards.edit .hc');
+      if (!t || t === c) { over = null; return; }
+      if (t === over || performance.now() < lock) return;
+      over = t; lock = performance.now() + 240;
+      place(() => { const l = [...box.children]; l.indexOf(c) < l.indexOf(t) ? t.after(c) : t.before(c); }, c);
+    };
+    track(e, ev => {
+      x = ev.clientX; y = ev.clientY;
+      if (!g) {
+        if (Math.hypot(x - x0, y - y0) < 5) return;
+        g = c.cloneNode(true); g.classList.add('ghost'); g.setAttribute('aria-hidden', 'true'); g.style.cssText = `width:${r.width}px;height:${r.height}px`;
+        document.body.appendChild(g); c.classList.add('hole'); step();
+      }
+      g.style.transform = `translate(${x - ox}px,${y - oy}px)`;
+    }, () => { cancelAnimationFrame(raf); g?.remove(); c.classList.remove('hole'); if (g && now().join() !== start) setHome(now()); });
+  };
 }
 
-/* ============ Venster om kaarten te kiezen ============ */
+/* ============ Telefoon: venster om kaarten te kiezen ============ */
 function homeSheet() {
   let ids = homeIds();
   const paint = () => {
@@ -55,7 +139,7 @@ function homeSheet() {
       <div class="hs" id="hsOn">${ids.map(k => line(k, true)).join('') || '<div class="empty" style="padding:18px 0">Geen kaarten. Voeg er hieronder een toe.</div>'}</div>
       ${off.length ? `<div class="sec-t">Toevoegen</div><div class="hs">${off.map(k => line(k, false)).join('')}</div>` : ''}`;
   };
-  const store = () => { S.set.home = S.set.home?.includes('todo') && !S.set.auto ? [...ids, 'todo'] : [...ids]; save(); render(); };
+  const store = () => setHome(ids);
   sheet(`${head('Kaarten')}<div id="hsBody"></div><p class="note">Sleep aan de streepjes om te verplaatsen. Een verborgen kaart raakt niets kwijt.</p>
     <div class="row-actions"><button class="btn sec" id="hsDef">Standaard</button><button class="btn pri" data-close>Klaar</button></div>`);
   paint();
@@ -90,5 +174,5 @@ function homeSheet() {
     };
     addEventListener('pointermove', move); addEventListener('pointerup', end); addEventListener('pointercancel', end);
   };
-  $('#hsDef').onclick = () => { S.set.home = null; ids = homeIds(); paint(); save(); render(); };
+  $('#hsDef').onclick = () => { S.set.home = null; S.set.homeW = {}; ids = homeIds(); paint(); save(); render(); };
 }

@@ -137,7 +137,7 @@ function thisWeek() { const t = new Date(), d = new Date(Date.UTC(t.getFullYear(
 function normalize(d) {
   return { tx: Array.isArray(d?.tx) ? d.tx : [], rec: Array.isArray(d?.rec) ? d.rec : [],
     loon: Array.isArray(d?.loon) ? d.loon.map(w => w.id ? w : { ...w, id: uid() }) : [],
-    acc: normAcc(d), cats: normCats(d?.cats), ...normExtra(d), set: { bal: d?.set?.bal ?? null, balDate: d?.set?.balDate || '', auto: d?.set?.auto === true, car: normCar(d?.set?.car), home: normHome(d?.set?.home) } };
+    acc: normAcc(d), cats: normCats(d?.cats), ...normExtra(d), set: { bal: d?.set?.bal ?? null, balDate: d?.set?.balDate || '', auto: d?.set?.auto === true, car: normCar(d?.set?.car), home: normHome(d?.set?.home), homeW: normHomeW(d?.set?.homeW) } };
 }
 /* Rekeningen: precies één betaalrekening (standaard voor inkomsten, uitgaven en loon)
    en nul of meer spaarrekeningen. Een inkomst of uitgave kan ook op een spaarrekening staan (acc). bal = saldo zoals ingevuld op balDate (null = nog niet ingevuld). */
@@ -315,7 +315,7 @@ function go(v, o = {}) {
   if (!TITLES[v] && v !== 'home') v = 'home';
   const from = V.view;
   if (from === v) { if (!o.fromX) smoothTop(); return; }
-  V.q = '';
+  V.q = ''; V.edit = false;
   if (v === 'set') backTo = from;
   // Desktop: rustige crossfade (de zijbalk blijft staan, dus geen schuivende pagina's)
   const kind = isDesk() ? 'fade' : v === 'set' || from === 'set' ? 'push' : 'axis';
@@ -343,7 +343,7 @@ function render() {
   else morph($('#view'), html);
   lastView = V.view;
   if (V.view === 'set') bindSettings();
-  if (isDesk()) bindDesk(); else if (V.view === 'tx') bindTxSearch();
+  if (isDesk()) { bindDesk(); bindHomeEdit(); } else if (V.view === 'tx') bindTxSearch();
   document.querySelectorAll('#nav [data-nav]').forEach(b => b.classList.toggle('on', b.dataset.nav === V.view));
   try { localStorage.setItem('geld-ui', JSON.stringify({ view: V.view, ly: V.ly, period: V.period })); } catch (e) { }
   document.querySelectorAll('.scroll').forEach(sc => sc.scrollLeft = sc.scrollWidth);
@@ -716,7 +716,7 @@ function vDeskHome() {
       ${kpi('Inkomsten', inn, 'k-in', { icon: 'up', sub: trend(inn, pin, pp.label) })}
       ${kpi('Uitgaven', out, 'k-out', { icon: 'down', sub: trend(out, pout, pp.label, false) })}
     </div>
-    <div class="hcards">${deskCards(homeCards({
+    ${deskCards(homeCards({
       flow: () => `<section class="card flow dk-chart">
         <div class="dk-h"><div><h3>Cashflow</h3><small>${V.period === 'maand' ? 'per dag in ' + p.label : 'per maand in ' + p.y + ' · klik op een maand'}</small></div>
           <div class="legend"><span>Inkomsten</span><span class="o">Uitgaven</span></div></div>
@@ -725,8 +725,7 @@ function vDeskHome() {
       acc: () => accCard(p, 'dk-card'),
       out: () => `<section class="card dk-card"><div class="dk-h"><div><h3>Uitgaven per categorie</h3><small>${p.label} · klik voor de geschiedenis</small></div><span class="lbl">${eur(out)}</span></div>${catBars(inP, 'out')}</section>`,
       in: () => `<section class="card dk-card"><div class="dk-h"><div><h3>Inkomsten per categorie</h3><small>${p.label} · klik voor de geschiedenis</small></div><span class="lbl">${eur(inn)}</span></div>${catBars(inP, 'in')}</section>`
-    }, inP))}</div>
-    ${homeEditBtn()}
+    }, inP))}
   </div>`;
 }
 
@@ -1947,7 +1946,7 @@ function mergeData(remote, local) {
     out[k] = [...m.values()];
   });
   const a = remote.set.car, b = local.set.car;
-  out.set = { ...remote.set, home: remote.set.home || local.set.home, auto: remote.set.auto || local.set.auto, car: Object.fromEntries(Object.keys(a).map(k => [k, b[k] || a[k]])) };
+  out.set = { ...remote.set, home: remote.set.home || local.set.home, homeW: { ...local.set.homeW, ...remote.set.homeW }, auto: remote.set.auto || local.set.auto, car: Object.fromEntries(Object.keys(a).map(k => [k, b[k] || a[k]])) };
   return normalize(out);
 }
 const Sync = {
@@ -2135,7 +2134,7 @@ function act(a, el) {
       return txSheet({ type: V.filter === 'in' ? 'in' : 'out', date: t.startsWith(V.month) ? t : V.month + '-01', acc }); }
     case 'catp': if (V.cp === el.dataset.v) return; V.cp = el.dataset.v; return catSheet(V.cat);
     case 'rec-new': return txSheet({ type: 'out', forceRep: true });
-    case 'home-edit': return homeSheet();
+    case 'home-edit': if (!isDesk()) return homeSheet(); V.edit = !V.edit; return render();
     case 'budget': return budgetSheet();
     case 'goal': return goalSheet(S.goals.find(g => g.id === el.dataset.v));
     case 'cy': if ((V.cy || 'jaar') === el.dataset.v) return; V.cy = el.dataset.v; return render();
@@ -2172,6 +2171,7 @@ document.addEventListener('click', e => {
 document.addEventListener('keydown', e => {
   if (Lock.locked) return;   // vergrendeld: geen sneltoetsen
   if (e.key === 'Escape' && closeMenu()) return;
+  if (e.key === 'Escape' && V.edit && !$('#sheet').classList.contains('open')) { V.edit = false; return render(); }
   // Desktop-sneltoets: N = nieuwe transactie (niet tijdens typen of met een venster open)
   if ((e.key === 'n' || e.key === 'N') && isDesk() && !e.ctrlKey && !e.metaKey && !e.altKey && !$('#sheet').classList.contains('open') && !$('#dialog').classList.contains('open')
     && !/input|textarea|select/i.test(document.activeElement?.tagName || '')) { e.preventDefault(); return act('tx-new', document.body); }

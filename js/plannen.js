@@ -26,6 +26,7 @@ function keepNew(raw) {
   ['cats', ...EXTRA_KEYS].forEach(k => { if (!o[k]) o[k] = S[k]; });
   if (typeof o.set?.auto !== 'boolean') o.set = { ...o.set, auto: S.set.auto, car: S.set.car };
   if (o.set.home === undefined) o.set = { ...o.set, home: S.set.home };
+  if (o.set.homeW === undefined) o.set = { ...o.set, homeW: S.set.homeW };
   return o;
 }
 

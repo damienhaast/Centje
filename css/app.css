@@ -1032,9 +1032,27 @@ a.btn{text-decoration:none}
 .hs-r.drag{z-index:2;background:var(--panel);border-radius:16px;border-color:transparent;box-shadow:0 10px 30px rgba(0,0,0,.18)}
 .hs-r.drag .hs-g{cursor:grabbing}
 @media (min-width:1100px){
-  .hcards{display:flex;flex-wrap:wrap;gap:16px}
-  .hc{display:flex;flex:1 1 max(250px,calc(33.33% - 14px));min-width:0}
-  .hc.h-in,.hc.h-out{flex-basis:max(380px,calc(50% - 10px))}
-  .hcards > .dcols{flex:1 1 100%}.dcols.solo{grid-template-columns:minmax(0,1fr)}
-  .hc > .card{flex:1}
+  .hcards{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:16px}
+  .hc{position:relative;display:flex;min-width:0}
+  .hc-c{display:flex;flex:1;min-width:0}
+  .hc-c > .card{flex:1}
+  /* Aanpassen: kaarten zijn vast te pakken, met knoppen voor breedte en verbergen */
+  .hcards.edit .hc{cursor:grab;user-select:none;border-radius:28px;outline:2px dashed var(--line-2);outline-offset:-2px}
+  .hcards.edit .hc-c{opacity:.45;pointer-events:none}
+  .hc-bar{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);display:flex;gap:2px;padding:4px;border-radius:999px;background:var(--ink);box-shadow:0 8px 24px rgba(0,0,0,.25);outline:1px solid rgba(255,255,255,.08)}
+  .hc-b{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;color:var(--on-ink-muted);font-size:.95rem}
+  .hc-b:hover{color:var(--on-ink)}
+  .hc-b.on{background:var(--lime);color:var(--lime-ink);font-weight:500}
+  .hc-b[data-hmove]{cursor:grab;touch-action:none}
+  .hc-rs{position:absolute;top:0;bottom:0;right:-8px;width:20px;cursor:ew-resize;touch-action:none}
+  .hc-rs::after{content:"";position:absolute;top:50%;left:4px;width:5px;height:44px;margin-top:-22px;border-radius:5px;background:var(--ink);box-shadow:0 0 0 2px var(--bg)}
+  .hcards.edit .hc.size{outline:2px solid var(--lime)}
+  .hcards.edit .hc.hole{opacity:.25}
+  .hc.ghost{position:fixed;left:0;top:0;z-index:60;pointer-events:none;cursor:grabbing;filter:drop-shadow(0 20px 40px rgba(0,0,0,.3))}
+  .hc.ghost .card{margin:0}
+  .hc.ghost .hc-bar,.hc.ghost .hc-rs{display:none}
+  .hc-dock{position:sticky;bottom:20px;z-index:5;display:flex;align-items:center;gap:8px;padding:12px;border-radius:32px;background:var(--panel);box-shadow:0 16px 40px rgba(0,0,0,.18)}
+  .hc-add{flex:1;min-width:0;display:flex;flex-wrap:wrap;gap:8px;font-size:.84rem;color:var(--muted);padding-left:6px}
+  .hc-dock .btn{height:44px;flex:none}
 }
+@media (min-width:1600px){.hcards{gap:20px}}
