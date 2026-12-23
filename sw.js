@@ -1,7 +1,7 @@
 'use strict';
 // Online: altijd de nieuwste versie ophalen. Offline: de bewaarde versie tonen.
-const CACHE = 'centje-v57';
-const SHELL = ['./', './index.html', './css/app.css', './js/app.js', './manifest.webmanifest', './icons/icon-180.png', './icons/icon-192.png', './icons/icon-512.png', './icons/icon.svg'];
+const CACHE = 'centje-v58';
+const SHELL = ['./', './index.html', './css/app.css', './js/plannen.js', './js/auto.js', './js/kaarten.js', './js/app.js', './manifest.webmanifest', './icons/icon-180.png', './icons/icon-192.png', './icons/icon-512.png', './icons/icon.svg'];
 // Verkeer van Firebase (inloggen en database) nooit via de cache laten lopen
 const SKIP = /(^|\.)(googleapis\.com|firebaseapp\.com|google\.com|googleusercontent\.com)$/;
 

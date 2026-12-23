@@ -981,3 +981,59 @@ html.locked body{overflow:hidden}
 .icon-pick{display:grid;grid-template-columns:repeat(auto-fill,minmax(44px,1fr));gap:8px}
 .icon-pick .chip,.sheet .icon-pick .chip{height:44px;padding:0;justify-content:center}
 .icon-pick .chip .fi{font-size:16px}
+
+/* ---------- Budgetten, spaardoelen, zoeken ---------- */
+[hidden]{display:none!important}
+.lnk{display:inline-flex;align-items:center;gap:4px;font-size:.8rem;color:var(--muted);padding:8px 12px;margin:-8px -12px -8px 0;border-radius:999px;flex:none}
+@media (hover:hover){.lnk:hover{color:var(--text);background:var(--surface)}}
+.cbar-h em{font-style:normal;font-weight:300;color:var(--muted)}
+.cbar-t i.over{background:#e5484d}
+.cbar small.over{color:#d0533f}
+.goals .cbar small .hv{vertical-align:baseline}
+.card.goals{padding-bottom:6px}
+.search.m{display:flex;align-items:center;gap:10px;height:48px;padding:0 18px;margin-bottom:12px;border-radius:999px;background:var(--panel);color:var(--muted)}
+.search.m input{flex:1;min-width:0;border:0;background:none;font:inherit;font-size:16px;color:var(--text);outline:none;-webkit-appearance:none;appearance:none}
+.search.m:focus-within{box-shadow:0 0 0 2px var(--ink)}
+.ch-l .field b{margin-left:auto;font-size:.92rem}
+.ch-l .circle.sm{margin-right:-8px}
+
+/* ---------- Tabblad Auto ---------- */
+/* Telefoon: eerst totaal, taken en wensen, daarna de kosten */
+@media (max-width:1099.98px){.au{display:flex;flex-direction:column}.au-c{display:contents}.au .o1{order:1}.au .o2{order:2}}
+.todo .rt{text-align:left;padding:0}
+.todo .rt b,.todo .rt small{white-space:normal}
+.todo.done .rt b{text-decoration:line-through;color:var(--muted)}
+.chk{position:relative;width:26px;height:26px;border-radius:50%;border:2px solid var(--faint);flex:none;padding:0}
+.chk::before{content:"";position:absolute;inset:-11px}
+.chk[aria-pressed=true]{background:var(--lime);border-color:var(--lime)}
+.chk[aria-pressed=true]::after{content:"";position:absolute;left:7px;top:3px;width:6px;height:11px;border:solid var(--lime-ink);border-width:0 2px 2px 0;transform:rotate(45deg)}
+.tag.hi{background:#e5484d;color:#fff}
+.au-l{border-top:1px solid var(--line);padding-top:12px}
+.au-t,.au-i > div{display:flex;justify-content:space-between;gap:12px;border-top:1px solid var(--line);padding:14px 0;font-size:.9rem}
+.au-t span,.au-i span{color:var(--muted)}
+.au-i > div:first-child{border-top:0;padding-top:0}
+a.btn{text-decoration:none}
+@media (min-width:1100px){
+  #view > .au{max-width:none;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:start}
+  .au-c{display:flex;flex-direction:column;gap:16px;min-width:0}
+  .au .card{margin:0}
+}
+
+/* ---------- Kaarten op Overzicht ---------- */
+.hc-n{font-size:2rem;font-weight:300;letter-spacing:-.03em}
+.hc-s{margin:4px 0 16px}
+.hs{background:var(--panel);border-radius:24px;padding:0 14px}
+.hs-r{position:relative;display:flex;align-items:center;gap:12px;min-height:56px;border-top:1px solid var(--line)}
+.hs-r:first-child{border-top:0}
+.hs-r b{flex:1;min-width:0;font-size:.92rem}
+.hs-i{width:24px;display:grid;place-items:center;color:var(--muted)}
+.hs-g{width:40px;height:48px;margin-left:-8px;display:grid;align-content:center;justify-items:center;gap:4px;cursor:grab;touch-action:none;border-radius:12px;flex:none}
+.hs-g i{width:16px;height:2px;border-radius:2px;background:var(--faint)}
+.hs-r.drag{z-index:2;background:var(--panel);border-radius:16px;border-color:transparent;box-shadow:0 10px 30px rgba(0,0,0,.18)}
+.hs-r.drag .hs-g{cursor:grabbing}
+@media (min-width:1100px){
+  .hcards{display:flex;flex-wrap:wrap;gap:16px}
+  .hc{display:flex;flex:1 1 300px;min-width:0}
+  .hc.h-flow{flex:2 1 440px}.hc.h-in,.hc.h-out{flex-basis:380px}
+  .hc > .card{flex:1}
+}

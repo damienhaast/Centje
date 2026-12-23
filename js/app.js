@@ -137,7 +137,7 @@ function thisWeek() { const t = new Date(), d = new Date(Date.UTC(t.getFullYear(
 function normalize(d) {
   return { tx: Array.isArray(d?.tx) ? d.tx : [], rec: Array.isArray(d?.rec) ? d.rec : [],
     loon: Array.isArray(d?.loon) ? d.loon.map(w => w.id ? w : { ...w, id: uid() }) : [],
-    acc: normAcc(d), cats: normCats(d?.cats), set: { bal: d?.set?.bal ?? null, balDate: d?.set?.balDate || '' } };
+    acc: normAcc(d), cats: normCats(d?.cats), ...normExtra(d), set: { bal: d?.set?.bal ?? null, balDate: d?.set?.balDate || '', auto: d?.set?.auto === true, car: normCar(d?.set?.car), home: normHome(d?.set?.home) } };
 }
 /* Rekeningen: precies één betaalrekening (standaard voor inkomsten, uitgaven en loon)
    en nul of meer spaarrekeningen. Een inkomst of uitgave kan ook op een spaarrekening staan (acc). bal = saldo zoals ingevuld op balDate (null = nog niet ingevuld). */
@@ -184,7 +184,10 @@ function nextOcc(r) {
   }
   return null;
 }
-const monthly = r => r.freq === 'week' ? r.amount * 52 / 12 : r.freq === 'jaar' ? r.amount / 12 : r.amount;
+/* Bedrag van een vaste post op dag d. r.amount is het eerste bedrag; r.ch = latere bedragen [{ from, amount }], op datum. */
+const amtAt = (r, d) => (r.ch || []).reduce((a, c) => c.from <= d ? c.amount : a, r.amount);
+const perMonth = (r, a) => r.freq === 'week' ? a * 52 / 12 : r.freq === 'jaar' ? a / 12 : a;
+const monthly = r => perMonth(r, amtAt(r, today()));
 const activeRec = () => { const t = today(); return S.rec.filter(r => !r.paused && (!r.end || r.end >= t)); };
 
 /* ============ Rekeningen ============ */
@@ -244,7 +247,7 @@ function allTx(until) {
   });
   S.rec.forEach(r => {
     if (r.paused) return;
-    occ(r, until).forEach(d => list.push({ type: r.type, amount: r.amount, cat: r.cat, desc: r.name, date: d, src: 'rec', key: 'rec:' + r.id, from: r.from, to: r.to, acc: r.acc }));
+    occ(r, until).forEach(d => list.push({ type: r.type, amount: amtAt(r, d), cat: r.cat, desc: r.name, date: d, src: 'rec', key: 'rec:' + r.id, from: r.from, to: r.to, acc: r.acc, part: r.part }));
   });
   return list.filter(x => x.date <= until).sort((a, b) => b.date.localeCompare(a.date) || (a.src > b.src ? 1 : -1));
 }
@@ -252,10 +255,10 @@ function allTx(until) {
 /* ============ UI-state ============ */
 const V = { hide: true, view: 'home', month: today().slice(0, 7), filter: 'all', txa: 'all', ct: 'out', ly: 'alles', period: 'maand', pm: today().slice(0, 7) };
 try { const s = JSON.parse(localStorage.getItem('geld-ui')); if (s) { V.view = s.view || 'home'; V.ly = s.ly || 'alles'; V.period = s.period || 'maand'; } } catch (e) { }
-const TITLES = { tx: 'Transacties', vast: 'Vaste lasten', loon: 'Loon', set: 'Instellingen' };
+const TITLES = { tx: 'Transacties', vast: 'Vaste lasten', loon: 'Loon', auto: 'Auto', set: 'Instellingen' };
 
 /* Tabbladen in de volgorde van de onderbalk; daarmee weten overgang en swipe welke kant op */
-const TABS = ['home', 'tx', 'vast', 'loon'];
+const TABS = ['home', 'tx', 'vast', 'loon'];   // 'auto' komt erbij als dat aanstaat, zie syncTabs()
 let backTo = 'home';          // waar de ✕ in Instellingen naar teruggaat
 let firstPaint = true, entering = true, lastView = null;
 
@@ -272,13 +275,14 @@ function morph(root, html) {
 function patchKids(cur, next) {
   const a = [...cur.childNodes], b = [...next.childNodes];
   // rijen met een sleutel (data-open) eerst op sleutel koppelen, zodat een lijst die verschuift niet alles herschrijft
-  const keyed = new Map(); a.forEach(n => { if (n.nodeType === 1 && n.hasAttribute('data-open')) keyed.set(n.getAttribute('data-open'), n); });
+  const keyed = new Map(); a.forEach(n => { if (n.nodeType === 1 && n.hasAttribute('data-open')) { const k = n.getAttribute('data-open'); keyed.has(k) ? keyed.get(k).push(n) : keyed.set(k, [n]); } });
   let i = 0;
   b.forEach(nb => {
     let na = a[i];
     if (nb.nodeType === 1 && nb.hasAttribute('data-open')) {
-      const hit = keyed.get(nb.getAttribute('data-open'));
-      if (hit && hit !== na) { cur.insertBefore(hit, na || null); a.splice(a.indexOf(hit), 1); a.splice(i, 0, hit); na = hit; }
+      // dezelfde sleutel kan vaker voorkomen (een vaste post per maand of week): elke rij maar één keer gebruiken
+      const hit = keyed.get(nb.getAttribute('data-open'))?.shift();
+      if (hit && hit !== na && a.indexOf(hit) > i) { cur.insertBefore(hit, na || null); a.splice(a.indexOf(hit), 1); a.splice(i, 0, hit); na = hit; }
     }
     if (!na) { cur.appendChild(fresh(nb)); i++; return; }
     if (na.nodeType !== nb.nodeType || mKey(na) !== mKey(nb)) { cur.replaceChild(fresh(nb), na); i++; return; }
@@ -292,7 +296,7 @@ function patchKids(cur, next) {
 }
 const KEEP_CLS = ['rv', 'in', 'm-in'];   // door scroll-reveal en infaden gezet, niet door de HTML
 function patchAttrs(a, b) {
-  const keep = KEEP_CLS.filter(c => a.classList.contains(c)), styleWas = a.getAttribute('style');
+  const keep = KEEP_CLS.filter(c => a.classList.contains(c) && (c !== 'in' || a.classList.contains('rv'))), styleWas = a.getAttribute('style');
   for (const { name } of [...a.attributes]) if (!b.hasAttribute(name)) a.removeAttribute(name);
   for (const { name, value } of [...b.attributes]) if (a.getAttribute(name) !== value) a.setAttribute(name, value);
   if (keep.length) a.classList.add(...keep);
@@ -311,24 +315,35 @@ function go(v, o = {}) {
   if (!TITLES[v] && v !== 'home') v = 'home';
   const from = V.view;
   if (from === v) { if (!o.fromX) smoothTop(); return; }
+  V.q = '';
   if (v === 'set') backTo = from;
   // Desktop: rustige crossfade (de zijbalk blijft staan, dus geen schuivende pagina's)
   const kind = isDesk() ? 'fade' : v === 'set' || from === 'set' ? 'push' : 'axis';
   const dir = v === 'set' ? 1 : from === 'set' ? -1 : Math.sign(TABS.indexOf(v) - TABS.indexOf(from)) || 1;
   pageTransition(() => { entering = true; V.view = v; render(); scrollTop(); }, kind, dir, o.fromX || 0);
 }
+/* Tabblad Auto tonen of weghalen. Zonder auto is Centje gewoon de normale versie. */
+function syncTabs() {
+  const on = S.set.auto, btn = $('#nav [data-nav="auto"]');
+  if (on !== TABS.includes('auto')) on ? TABS.push('auto') : TABS.pop();
+  if (on && !btn) $('#nav .nav-foot').insertAdjacentHTML('beforebegin', `<button data-nav="auto" aria-label="Auto">${icon('car')}<span>Auto</span></button>`);
+  if (!on && btn) btn.remove();
+  if (!on && V.view === 'auto') V.view = 'home';
+  if (!on && backTo === 'auto') backTo = 'home';
+}
 function render() {
   applyTheme();
+  syncTabs();
   if (!TITLES[V.view] && V.view !== 'home') V.view = 'home';
   paintTop();
-  const html = ({ home: vHome, tx: vTx, vast: vVast, loon: vLoon, set: vSettings }[V.view])();
+  const html = ({ home: vHome, tx: vTx, vast: vVast, loon: vLoon, auto: vAuto, set: vSettings }[V.view])();
   // Nieuw scherm: alles opnieuw opbouwen. Wijziging binnen hetzelfde scherm (maand, filter, jaar…):
   // alleen aanpassen wat anders is, zodat niets knippert en balken naar hun nieuwe maat glijden.
   if (entering || firstPaint || V.view !== lastView) $('#view').innerHTML = html;
   else morph($('#view'), html);
   lastView = V.view;
   if (V.view === 'set') bindSettings();
-  if (isDesk()) bindDesk();
+  if (isDesk()) bindDesk(); else if (V.view === 'tx') bindTxSearch();
   document.querySelectorAll('#nav [data-nav]').forEach(b => b.classList.toggle('on', b.dataset.nav === V.view));
   try { localStorage.setItem('geld-ui', JSON.stringify({ view: V.view, ly: V.ly, period: V.period })); } catch (e) { }
   document.querySelectorAll('.scroll').forEach(sc => sc.scrollLeft = sc.scrollWidth);
@@ -568,13 +583,8 @@ function vHome() {
   </section>`;
   return `
   ${hero}
-  ${flow}
-  ${accCard(p)}
-
-  <div class="sec-h"><h3>Inkomsten</h3></div>
-  ${tiles('in')}
-  <div class="sec-h"><h3>Uitgaven</h3></div>
-  ${tiles('out')}`;
+  ${homeCards({ flow: () => flow, acc: () => accCard(p), in: () => `<div class="sec-h"><h3>Inkomsten</h3></div>${tiles('in')}`, out: () => `<div class="sec-h"><h3>Uitgaven</h3></div>${tiles('out')}` }, inP).map(([, h]) => h).join('\n')}
+  ${homeEditBtn()}`;
 }
 
 /* ============ Desktop ============
@@ -706,18 +716,17 @@ function vDeskHome() {
       ${kpi('Inkomsten', inn, 'k-in', { icon: 'up', sub: trend(inn, pin, pp.label) })}
       ${kpi('Uitgaven', out, 'k-out', { icon: 'down', sub: trend(out, pout, pp.label, false) })}
     </div>
-    <div class="dcols">
-      <section class="card flow dk-chart">
+    <div class="hcards">${homeCards({
+      flow: () => `<section class="card flow dk-chart">
         <div class="dk-h"><div><h3>Cashflow</h3><small>${V.period === 'maand' ? 'per dag in ' + p.label : 'per maand in ' + p.y + ' · klik op een maand'}</small></div>
           <div class="legend"><span>Inkomsten</span><span class="o">Uitgaven</span></div></div>
         ${deskChart(bars)}
-      </section>
-      ${accCard(p, 'dk-card')}
-    </div>
-    <div class="dgrid2">
-      <section class="card dk-card"><div class="dk-h"><div><h3>Uitgaven per categorie</h3><small>${p.label} · klik voor de geschiedenis</small></div><span class="lbl">${eur(out)}</span></div>${catBars(inP, 'out')}</section>
-      <section class="card dk-card"><div class="dk-h"><div><h3>Inkomsten per categorie</h3><small>${p.label} · klik voor de geschiedenis</small></div><span class="lbl">${eur(inn)}</span></div>${catBars(inP, 'in')}</section>
-    </div>
+      </section>`,
+      acc: () => accCard(p, 'dk-card'),
+      out: () => `<section class="card dk-card"><div class="dk-h"><div><h3>Uitgaven per categorie</h3><small>${p.label} · klik voor de geschiedenis</small></div><span class="lbl">${eur(out)}</span></div>${catBars(inP, 'out')}</section>`,
+      in: () => `<section class="card dk-card"><div class="dk-h"><div><h3>Inkomsten per categorie</h3><small>${p.label} · klik voor de geschiedenis</small></div><span class="lbl">${eur(inn)}</span></div>${catBars(inP, 'in')}</section>`
+    }, inP).map(([k, h]) => `<div class="hc h-${k}">${h}</div>`).join('')}</div>
+    ${homeEditBtn()}
   </div>`;
 }
 
@@ -939,17 +948,18 @@ function vTx() {
   </section>
   ${accSeg('full acc-seg')}
   ${seg('filter', [['all', 'Alles'], ['in', 'Inkomsten'], ['out', 'Uitgaven']], V.filter, 'filter', 'full')}
-  <section class="card tight">${html || '<div class="empty" style="padding-top:4px">Geen transacties in deze maand.</div>'}</section>`;
+  <label class="search m">${icon('search', 'i xs')}<input id="txSearchM" type="search" placeholder="Zoek in alle maanden" aria-label="Zoeken in alle transacties" autocomplete="off"></label>
+  <section class="card tight">${norm(V.q) ? txFound(norm(V.q)) : html || '<div class="empty" style="padding-top:4px">Geen transacties in deze maand.</div>'}</section>`;
 }
 
 /* ============ Vaste lasten ============ */
 function recRow(r) {
   const [, ic] = catInfo(r.cat), nx = nextOcc(r);
-  const st = r.paused ? 'gepauzeerd' : nx ? fmtDay(nx) : 'beëindigd', tr = r.type === 'tr';
+  const st = r.paused ? 'gepauzeerd' : nx ? fmtDay(nx) : 'beëindigd', tr = r.type === 'tr', t = today(), a = amtAt(r, t), fut = (r.ch || []).find(c => c.from > t);
   return `<button class="row ${r.paused ? 'paused' : ''}" data-open="rec:${r.id}">
     <span class="av ${tr ? 'tr' : r.type === 'in' ? 'fill' : ''}">${icon(tr ? 'transfer' : ic, 'i s')}</span>
-    <span class="rt"><b>${esc(r.name || (tr ? trName(r) : ''))}</b><small>${FREQ[r.freq]} · ${st}</small></span>
-    <span class="amt ${r.type}">${tr ? eur(r.amount) : sgn(r.amount, r.type)}${r.freq !== 'maand' ? `<small>${eur(monthly(r))} p/m</small>` : ''}</span></button>`;
+    <span class="rt"><b>${esc(r.name || (tr ? trName(r) : ''))}</b><small>${FREQ[r.freq]} · ${st}${fut ? ` · ${eur(fut.amount)} vanaf ${fmtDay(fut.from)}` : ''}</small></span>
+    <span class="amt ${r.type}">${tr ? eur(a) : sgn(a, r.type)}${r.freq !== 'maand' ? `<small>${eur(monthly(r))} p/m</small>` : ''}</span></button>`;
 }
 function vVast() {
   if (isDesk()) return vDeskVast();
@@ -1090,8 +1100,8 @@ function knownTitles(type) {
 }
 
 /* Transactie of vaste post: stap 1 bedrag (toetsenbord), stap 2 titel, categorie en details */
-function txSheet({ type = 'out', tx = null, rec = null, forceRep = false, date = null, sp = null, dir = 'save', acc = null } = {}) {
-  const src = tx || rec || {}, m0 = mainAcc().id;
+function txSheet({ type = 'out', tx = null, rec = null, forceRep = false, date = null, sp = null, dir = 'save', acc = null, car = false, pre = null, done = null } = {}) {
+  const src = tx || rec || pre || {}, cur0 = rec ? amtAt(rec, today()) : 0, m0 = mainAcc().id;
   const st = {
     type: src.type || type, cat: src.cat || null,
     // rekening van een inkomst of uitgave
@@ -1100,10 +1110,14 @@ function txSheet({ type = 'out', tx = null, rec = null, forceRep = false, date =
     dir: src.type === 'tr' ? (src.to === m0 ? 'take' : 'save') : dir,
     sp: src.type === 'tr' ? (src.from === m0 ? src.to : src.from) : (sp || spaarAccs()[0]?.id || null),
     rep: !!rec || forceRep, freq: rec?.freq || 'maand',
-    amt: src.amount ? (+src.amount).toFixed(2).replace('.', ',') : '',
+    amt: rec ? cur0.toFixed(2).replace('.', ',') : src.amount ? (+src.amount).toFixed(2).replace('.', ',') : '',
+    // vaste post: vanaf wanneer een nieuw bedrag geldt ('van' = vanaf een datum, 'alt' = altijd al), en eerdere wijzigingen
+    ch: [...(rec?.ch || [])], base: rec?.amount || 0, cur: cur0, mode: 'van', from: today().slice(0, 8) + '01',
+    // auto: onderdeel (interieur, onderhoud…); car = hoort bij het tabblad Auto
+    part: src.part || null, car: car || !!src.part,
     desc: src.desc || src.name || '', date: tx?.date || rec?.start || date || today(), end: rec?.end || '',
     // Desktop: meteen het hele formulier (bedrag typ je gewoon in), telefoon: eerst het toetsenblok
-    step: tx || rec || isDesk() ? 'det' : 'amt', catSet: !!src.cat
+    step: tx || rec || pre?.amount || isDesk() ? 'det' : 'amt', catSet: !!src.cat
   };
   const desk = isDesk();
   const val = () => parseAmt(st.amt || '0') || 0;
@@ -1125,6 +1139,13 @@ function txSheet({ type = 'out', tx = null, rec = null, forceRep = false, date =
   let tabWas = st.type;
   const typeTabs = () => { const i = ti(), f = TT.findIndex(([k]) => k === tabWas), moved = f > -1 && f !== i; tabWas = st.type;
     return `<div class="seg ${moved ? 'moved' : ''}" id="tType" role="tablist" style="--n:${TT.length};--i:${i};--from:${moved ? f : i}"><i class="seg-thumb" aria-hidden="true"></i>${TT.map(([k, l]) => `<button class="${st.type === k ? 'on' : ''}" data-t="${k}" data-l="${l}">${l}</button>`).join('')}</div>`; };
+  const carOn = () => S.set.auto && st.type !== 'tr' && (st.type === 'out' ? st.cat === 'auto' : st.car);
+  const changed = () => !!rec && st.rep && val() > 0 && Math.abs(val() - st.cur) > 0.004;
+  const whenSub = () => st.mode === 'alt' ? `Alle eerdere keren worden ook ${eur(val())}.` : `Was ${eur(st.cur)}. Eerdere keren blijven zoals ze waren.`;
+  const whenBox = () => !rec || !st.rep ? '' : `<div id="fWhen" ${changed() ? '' : 'hidden'}><div class="sec-t" style="margin-top:0">Nieuw bedrag geldt</div>
+      <div class="seg full" id="fMode" style="--n:2;--i:${st.mode === 'van' ? 0 : 1}"><i class="seg-thumb" aria-hidden="true"></i><button type="button" class="${st.mode === 'van' ? 'on' : ''}" data-m="van" data-l="Vanaf een datum">Vanaf een datum</button><button type="button" class="${st.mode === 'alt' ? 'on' : ''}" data-m="alt" data-l="Altijd al">Altijd al</button></div>
+      <div class="fields" id="fFromBox" ${st.mode === 'van' ? '' : 'hidden'}>${dateField('fFrom', 'Vanaf')}</div><p class="note" id="fWhenSub" style="margin-bottom:18px">${whenSub()}</p></div>
+    ${st.ch.length ? `<div class="sec-t" style="margin-top:0">Bedragen</div><div class="fields ch-l"><div class="field"><span>Vanaf begin</span><b>${eur(st.base)}</b></div>${st.ch.map((c, i) => `<div class="field"><span>${dayY(c.from)}</span><b>${eur(c.amount)}</b><button type="button" class="circle sm" data-chdel="${i}" aria-label="Wijziging van ${dayY(c.from)} verwijderen">${icon('x', 'i s')}</button></div>`).join('')}</div>` : ''}`;
   const spAcc = () => accById(st.sp), main = mainAcc();
   const path = () => st.dir === 'save' ? `${esc(main.name)} → ${esc(spAcc()?.name || '?')}` : `${esc(spAcc()?.name || '?')} → ${esc(main.name)}`;
 
@@ -1160,6 +1181,7 @@ function txSheet({ type = 'out', tx = null, rec = null, forceRep = false, date =
       : `<div><button class="amount" id="amtEdit" style="display:block;width:100%" aria-label="Bedrag wijzigen"><div class="big md">${sign}${amtHTML()}</div></button>
       <div class="amount-sub" style="margin-bottom:20px">${isTr ? path() : 'tik om het bedrag te wijzigen'}</div></div>
       ${editing ? `<div style="display:flex;justify-content:center;margin-bottom:20px">${typeTabs().replace('class="seg ', 'class="seg center ')}</div>` : ''}`}
+      ${whenBox() ? `<div>${whenBox()}</div>` : ''}
       ${isTr ? `<div class="sh-side"><div class="sec-t" style="margin-top:0">Richting</div>
         <div class="seg full" id="fDir" style="--n:2;--i:${st.dir === 'save' ? 0 : 1}"><i class="seg-thumb" aria-hidden="true"></i><button type="button" class="${st.dir === 'save' ? 'on' : ''}" data-d="save" data-l="Naar spaar">Naar spaar</button><button type="button" class="${st.dir === 'take' ? 'on' : ''}" data-d="take" data-l="Van spaar">Van spaar</button></div>
         ${sps.length > 1 ? `<div class="chips" id="fSp" style="margin-bottom:16px">${sps.map(a => `<button class="chip ${st.sp === a.id ? 'on' : ''}" data-s="${a.id}">${icon('piggy')}${esc(a.name)}</button>`).join('')}</div>` : ''}
@@ -1172,6 +1194,8 @@ function txSheet({ type = 'out', tx = null, rec = null, forceRep = false, date =
       <div class="chips" id="fAcc">${S.acc.map(a => `<button class="chip ${st.acc === a.id ? 'on' : ''}" data-a="${a.id}">${icon(accIcon(a))}${esc(a.name)}</button>`).join('')}</div></div>`}
       ${isTr ? '' : `<div class="sh-side"><div class="sec-t">Categorie</div>
       <div class="chips" id="fCats">${catsOf(st.type).map(c => `<button class="chip ${st.cat === c.id ? 'on' : ''}" data-c="${c.id}">${icon(c.icon)}${esc(c.name)}</button>`).join('')}</div></div>`}
+      ${S.set.auto && !isTr ? `<div class="sh-side" id="fPartBox" ${carOn() ? '' : 'hidden'}><div class="sec-t">Onderdeel van de auto</div>
+      <div class="chips" id="fPart">${partOpts(COST_PARTS).map(([k, n, ic]) => `<button class="chip ${st.part === k ? 'on' : ''}" data-p="${k}">${icon(ic)}${n}</button>`).join('')}</div></div>` : ''}
       <div class="sec-t">Details</div>
       <div class="fields">
         ${dateField('fDate', st.rep ? 'Eerste keer' : 'Datum')}
@@ -1185,9 +1209,10 @@ function txSheet({ type = 'out', tx = null, rec = null, forceRep = false, date =
         ${editing ? `<button class="btn danger icon" id="fDel" aria-label="Verwijderen">${icon('trash', 'i s')}</button>` : ''}
         <button class="btn pri" id="fSave">Opslaan</button>
       </div>
-      ${rec ? '<p class="note">Een nieuw bedrag geldt ook voor eerdere keren. Is het bedrag veranderd? Zet een einddatum en maak een nieuwe vaste post.</p>' : ''}`);
-    $('#fDesc').value = st.desc; $('#fDate').value = st.date; if ($('#fEnd')) $('#fEnd').value = st.end; refreshDates();
-    const keep = () => { st.desc = $('#fDesc').value; st.date = $('#fDate').value || st.date; if ($('#fEnd')) st.end = $('#fEnd').value; if ($('#fFreq')) st.freq = $('#fFreq').value; if ($('#fAmt')) st.amt = $('#fAmt').value.trim(); };
+      ${rec ? '<p class="note">Is het bedrag veranderd? Pas het hierboven aan, dan kies je vanaf wanneer het geldt.</p>' : ''}`);
+    $('#fDesc').value = st.desc; $('#fDate').value = st.date; if ($('#fEnd')) $('#fEnd').value = st.end; if ($('#fFrom')) $('#fFrom').value = st.from; refreshDates();
+    const upWhen = () => { if ($('#fWhen')) { $('#fWhen').hidden = !changed(); $('#fWhenSub').textContent = whenSub(); } };
+    const keep = () => { st.desc = $('#fDesc').value; st.date = $('#fDate').value || st.date; if ($('#fEnd')) st.end = $('#fEnd').value; if ($('#fFreq')) st.freq = $('#fFreq').value; if ($('#fAmt')) st.amt = $('#fAmt').value.trim(); if ($('#fFrom')?.value) st.from = $('#fFrom').value; };
     if ($('#toAmt')) $('#toAmt').onclick = () => { keep(); st.step = 'amt'; stepAmt(); };
     if ($('#amtEdit')) $('#amtEdit').onclick = () => { keep(); st.step = 'amt'; stepAmt(); };
     const fa = $('#fAmt');
@@ -1196,7 +1221,7 @@ function txSheet({ type = 'out', tx = null, rec = null, forceRep = false, date =
       fa.value = st.amt;
       const fit = () => { fa.style.width = Math.max(4, fa.value.length + .5) + 'ch'; };
       fit();
-      fa.oninput = () => { const v = fa.value.replace(/\./g, ',').replace(/[^\d,]/g, '').replace(/,(?=.*,)/g, ''); const [w, d] = v.split(','); fa.value = d !== undefined ? `${w.slice(0, 7)},${d.slice(0, 2)}` : w.slice(0, 7); st.amt = fa.value; fit(); };
+      fa.oninput = () => { const v = fa.value.replace(/\./g, ',').replace(/[^\d,]/g, '').replace(/,(?=.*,)/g, ''); const [w, d] = v.split(','); fa.value = d !== undefined ? `${w.slice(0, 7)},${d.slice(0, 2)}` : w.slice(0, 7); st.amt = fa.value; fit(); upWhen(); };
       if (!editing) setTimeout(() => fa.focus(), 60);
     }
     if (fa) fa.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); $('#fSave').click(); } };
@@ -1204,7 +1229,13 @@ function txSheet({ type = 'out', tx = null, rec = null, forceRep = false, date =
     $('#fRep').onchange = e => { keep(); st.rep = e.target.checked; stepDet(); };
     if ($('#fFreqSeg')) $('#fFreqSeg').onclick = e => { const b = e.target.closest('[data-f]'); if (!b) return; $('#fFreq').value = st.freq = b.dataset.f;
       document.querySelectorAll('#fFreqSeg button').forEach(x => x.classList.toggle('on', x === b)); $('#fFreqSeg').style.setProperty('--i', Object.keys(FREQ).indexOf(st.freq)); };
-    const markCat = () => document.querySelectorAll('#fCats .chip').forEach(x => x.classList.toggle('on', x.dataset.c === st.cat));
+    if ($('#fMode')) $('#fMode').onclick = e => { const b = e.target.closest('[data-m]'); if (!b) return; st.mode = b.dataset.m; $('#fFromBox').hidden = st.mode !== 'van'; upWhen();
+      document.querySelectorAll('#fMode button').forEach(x => x.classList.toggle('on', x === b)); $('#fMode').style.setProperty('--i', st.mode === 'van' ? 0 : 1); };
+    // Een eerdere wijziging weghalen: het bedrag van nu volgt mee, tenzij je zelf al iets anders had ingevuld
+    document.querySelectorAll('#sheet [data-chdel]').forEach(b => b.onclick = () => { keep(); const same = !changed(); st.ch.splice(+b.dataset.chdel, 1);
+      st.cur = amtAt({ amount: st.base, ch: st.ch }, today()); if (same) st.amt = st.cur.toFixed(2).replace('.', ','); stepDet(); });
+    if ($('#fPart')) $('#fPart').onclick = e => { const b = e.target.closest('[data-p]'); if (!b) return; st.part = st.part === b.dataset.p ? null : b.dataset.p; document.querySelectorAll('#fPart .chip').forEach(x => x.classList.toggle('on', x.dataset.p === st.part)); };
+    const markCat = () => { document.querySelectorAll('#fCats .chip').forEach(x => x.classList.toggle('on', x.dataset.c === st.cat)); if ($('#fPartBox')) $('#fPartBox').hidden = !carOn(); };
     if ($('#fCats')) $('#fCats').onclick = e => { const b = e.target.closest('[data-c]'); if (!b) return; st.cat = b.dataset.c; st.catSet = true; markCat(); };
     if ($('#fAcc')) $('#fAcc').onclick = e => { const b = e.target.closest('[data-a]'); if (!b) return; st.acc = b.dataset.a; document.querySelectorAll('#fAcc .chip').forEach(x => x.classList.toggle('on', x === b)); };
     if ($('#fDir')) $('#fDir').onclick = e => { const b = e.target.closest('[data-d]'); if (!b || b.dataset.d === st.dir) return; keep(); st.dir = b.dataset.d; stepDet(); };
@@ -1224,10 +1255,20 @@ function txSheet({ type = 'out', tx = null, rec = null, forceRep = false, date =
       } else if (!desc) return bad($('#fDesc'), 'Geef het een titel');
       // Alleen een rekening opslaan als het niet de betaalrekening is
       else if (st.acc !== main.id && accById(st.acc)) extra = { acc: st.acc };
+      // Onderdeel bewaren (ook als het tabblad Auto nu uitstaat); een inkomst voor de auto heeft er altijd een
+      if (!isTr && (st.type === 'out' ? st.cat === 'auto' && st.part : st.car)) extra.part = st.part || 'ov';
+      // Nieuw bedrag van een vaste post: vanaf een datum, of altijd al
+      let base = rec ? st.base : amt, ch = st.ch;
+      if (changed()) {
+        const t = today(), van = st.mode === 'van' && st.from > st.date;
+        if (van) ch = [...ch.filter(c => c.from < st.from || (c.from > st.from && c.from > t)), { from: st.from, amount: amt }].sort((a, b) => a.from.localeCompare(b.from));
+        else { base = amt; ch = st.mode === 'van' ? ch.filter(c => c.from > t) : []; }
+      }
       if (tx) S.tx = S.tx.filter(x => x.id !== tx.id);
       if (rec) S.rec = S.rec.filter(x => x.id !== rec.id);
-      if (st.rep) S.rec.push({ id: rec?.id || uid(), type: st.type, amount: amt, cat, name: isTr ? desc : desc || catInfo(cat)[0], start: st.date, freq: st.freq, end: st.end || '', paused: rec?.paused || false, ...extra });
+      if (st.rep) S.rec.push({ id: rec?.id || uid(), type: st.type, amount: base, ...(ch.length ? { ch } : {}), cat, name: isTr ? desc : desc || catInfo(cat)[0], start: st.date, freq: st.freq, end: st.end || '', paused: rec?.paused || false, ...extra });
       else S.tx.push({ id: tx?.id || uid(), type: st.type, amount: amt, cat, desc, date: st.date, ...extra });
+      done?.();
       save(); closeSheet(); render(); toast('Opgeslagen');
     };
     if ($('#fDel')) $('#fDel').onclick = async () => {
@@ -1682,6 +1723,9 @@ function vSettings() {
     <p class="note">"Apparaat" volgt de licht- of donkerinstelling van je telefoon.</p>
   </section>
   ${lockCard()}
+  <section class="card"><div class="card-h"><h3>Onderdelen</h3></div>
+    <div class="fields" style="margin:0"><label class="field"><span style="width:auto">Tabblad Auto</span><input type="checkbox" class="sw" id="sAuto" ${S.set.auto ? 'checked' : ''}></label></div>
+    <p class="note">Kosten, taken en wensen voor je auto. Zet je dit uit, dan verdwijnt alleen het tabblad; wat erin staat blijft bewaard.</p></section>
   ${standalone ? '' : `<section class="card"><div class="card-h"><h3>Installeren</h3></div>
     ${installEvt ? `<button class="btn sec full" id="sInstall">${icon('dl', 'i s')} App installeren</button>`
       : `<p class="note" style="margin:0">${ios ? 'Tik in Safari op de deelknop en kies <b>Zet op beginscherm</b>.' : 'Open het Chrome-menu (⋮) en kies <b>App installeren</b>.'}</p>`}</section>`}
@@ -1702,7 +1746,7 @@ function vSettings() {
       <button class="btn sec" id="sExp">${icon('dl', 'i s')} Exporteren</button>
       <button class="btn sec" id="sImp">${icon('ul', 'i s')} Importeren</button>
     </div>
-    <p class="note">Een back-up is een bestand met al je gegevens. Importeren vervangt wat er nu in de app staat. Een loonweken-bestand vervangt alleen je loonweken.</p>
+    <p class="note">Een back-up is een bestand met al je gegevens. Importeren vervangt wat er nu in de app staat. Een loonweken-bestand vervangt alleen je loonweken, een autobestand vult alleen het tabblad Auto aan.</p>
     <input type="file" id="sFile" accept="application/json,.json" hidden>
   </section>
   <button class="btn ghost full" id="sReset">Alles wissen</button>
@@ -1710,6 +1754,7 @@ function vSettings() {
 }
 
 function bindSettings() {
+  $('#sAuto').onchange = e => { S.set.auto = e.target.checked; save(); render(); toast(S.set.auto ? 'Tabblad Auto staat aan' : 'Tabblad Auto staat uit'); };
   // Vingerafdruk / Face ID aan (alleen op telefoon): het apparaat vraagt meteen om te bevestigen
   if ($('#sBio')) $('#sBio').onchange = async e => {
     if (!e.target.checked) { delete Lock.cfg.cred; Lock.store(); return toast(`${Lock.bioName()} uit`); }
@@ -1736,12 +1781,13 @@ function bindSettings() {
       if (!await ask({ title: 'Loonweken importeren?', text: `Je ${S.loon.length ? 'huidige loonweken worden vervangen door' : 'krijgt'} ${n} ${n === 1 ? 'week' : 'weken'} uit dit bestand. Transacties en vaste lasten blijven staan.`, ok: 'Importeren' })) return;
       S.loon = normalize({ loon: d.loon }).loon; save(); render(); return toast(`${n} ${n === 1 ? 'loonweek' : 'loonweken'} geïmporteerd`);
     }
+    if (d?.type === 'centje-auto') return importCar(d);
     if (!Array.isArray(d?.tx) || !Array.isArray(d?.rec) || !Array.isArray(d?.loon)) return toast('Dit is geen geldige back-up');
     if (!await ask({ title: 'Back-up terugzetten?', text: 'Alles wat nu in de app staat, wordt vervangen door de back-up.', ok: 'Terugzetten', danger: true })) return;
     S = normalize(d); save(); render(); toast('Back-up teruggezet');
   };
   $('#sReset').onclick = async () => {
-    if (!await ask({ title: 'Alles wissen?', text: `Alle transacties, vaste lasten, loonweken, rekeningen en eigen categorieën worden gewist${Sync.user ? ', ook online' : ''}. Dit kun je niet ongedaan maken.`, ok: 'Alles wissen', danger: true })) return;
+    if (!await ask({ title: 'Alles wissen?', text: `Alle transacties, vaste lasten, loonweken, rekeningen, eigen categorieën, budgetten, spaardoelen en autogegevens worden gewist${Sync.user ? ', ook online' : ''}. Dit kun je niet ongedaan maken.`, ok: 'Alles wissen', danger: true })) return;
     S = normalize({});
     save(); render(); toast('Alles gewist');
   };
@@ -1888,8 +1934,8 @@ const FB_CONFIG = {
 };
 const FB_URL = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const DEVICE = (() => { try { let d = localStorage.getItem('geld-dev'); if (!d) { d = uid(); localStorage.setItem('geld-dev', d); } return d; } catch (e) { return uid(); } })();
-const DATA_KEYS = ['tx', 'rec', 'loon', 'acc', 'cats'];
-const isEmptyData = d => !d.tx.length && !d.rec.length && !d.loon.length && d.acc.every(a => a.bal == null) && d.cats.every(isDefCat);
+const DATA_KEYS = ['tx', 'rec', 'loon', 'acc', 'cats', ...EXTRA_KEYS];
+const isEmptyData = d => !d.tx.length && !d.rec.length && !d.loon.length && d.acc.every(a => a.bal == null) && d.cats.every(isDefCat) && EXTRA_KEYS.every(k => !d[k].length);
 /* Samenvoegen op id (bij de eerste keer inloggen of als er op twee plekken tegelijk iets veranderde).
    Bij hetzelfde id wint de lokale versie, behalve een rekening waarvan lokaal nog geen saldo is ingevuld
    en een categorie die lokaal nog standaard is. */
@@ -1900,6 +1946,8 @@ function mergeData(remote, local) {
     local[k].forEach(x => { const r = m.get(x.id); m.set(x.id, r && (k === 'acc' ? x.bal == null && r.bal != null : k === 'cats' && isDefCat(x)) ? r : x); });
     out[k] = [...m.values()];
   });
+  const a = remote.set.car, b = local.set.car;
+  out.set = { ...remote.set, home: remote.set.home || local.set.home, auto: remote.set.auto || local.set.auto, car: Object.fromEntries(Object.keys(a).map(k => [k, b[k] || a[k]])) };
   return normalize(out);
 }
 const Sync = {
@@ -1976,8 +2024,7 @@ const Sync = {
     }
     if (!snap.exists()) return this.push();             // nog niets online: zet je gegevens erin
     const d = snap.data(), ts = d.updated?.toMillis?.() || 0;
-    // Opgeslagen door een oudere versie zonder eigen categorieën? Dan die van dit apparaat houden.
-    let remote; try { const raw = JSON.parse(d.data); remote = normalize(raw.cats ? raw : { ...raw, cats: S.cats }); } catch (e) { return this.fail('Online gegevens zijn onleesbaar'); }
+    let remote; try { const raw = JSON.parse(d.data); remote = normalize(keepNew(raw)); } catch (e) { return this.fail('Online gegevens zijn onleesbaar'); }
     if (m.first) {
       // Eerste keer op dit apparaat: leeg apparaat = gewoon ophalen, anders samenvoegen
       S = isEmptyData(S) ? remote : mergeData(remote, S);
@@ -2055,6 +2102,7 @@ function openItem(key) {
   if (src === 'tx') { const t = S.tx.find(x => x.id === id); if (t) txSheet({ tx: t }); }
   else if (src === 'rec') { const r = S.rec.find(x => x.id === id); if (r) txSheet({ rec: r }); }
   else if (src === 'loon') { const w = S.loon.find(x => x.id === id); if (w) (w.ps ? strookSheet(w.ps) : loonSheet(w)); }
+  else if (src === 'carx') { const c = S.carx.find(x => x.id === id); if (c) carxSheet(c); }
 }
 function act(a, el) {
   switch (a) {
@@ -2087,6 +2135,19 @@ function act(a, el) {
       return txSheet({ type: V.filter === 'in' ? 'in' : 'out', date: t.startsWith(V.month) ? t : V.month + '-01', acc }); }
     case 'catp': if (V.cp === el.dataset.v) return; V.cp = el.dataset.v; return catSheet(V.cat);
     case 'rec-new': return txSheet({ type: 'out', forceRep: true });
+    case 'home-edit': return homeSheet();
+    case 'budget': return budgetSheet();
+    case 'goal': return goalSheet(S.goals.find(g => g.id === el.dataset.v));
+    case 'cy': if ((V.cy || 'jaar') === el.dataset.v) return; V.cy = el.dataset.v; return render();
+    case 'car-out': return carTx('out');
+    case 'car-in': return carTx('in');
+    case 'car-more': V.cAll = !V.cAll; return render();
+    case 'car-done': V.cDone = !V.cDone; return render();
+    case 'car-info': return carInfoSheet();
+    case 'todo': return todoSheet(S.todo.find(x => x.id === el.dataset.v));
+    case 'todo-ok': return todoToggle(el.dataset.v);
+    case 'wish': return wishSheet(S.wish.find(x => x.id === el.dataset.v));
+    case 'wish-buy': return wishBuy(el.dataset.v);
     case 'acc': return accSheet(el.dataset.v);
     case 'acc-eye': return toggleHide();
     case 'ct': if (V.ct === el.dataset.v) return; V.ct = el.dataset.v; return render();
