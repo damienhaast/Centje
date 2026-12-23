@@ -8,7 +8,7 @@ const HOME = {
   flow: ['Cashflow', 'chart'], acc: ['Rekeningen', 'wallet'], soon: ['Binnenkort', 'cal'], budget: ['Budgetten', 'receipt'], goals: ['Spaardoelen', 'piggy'],
   in: ['Inkomsten per categorie', 'up'], out: ['Uitgaven per categorie', 'down'],
   // staan standaard uit
-  free: ['Vrij te besteden', 'euro'], last: ['Laatste transacties', 'list'], todo: ['Taken voor de auto', 'car']
+  free: ['Vrij te besteden', 'euro'], last: ['Laatste transacties', 'list']
 };
 const HOME_DEF = ['flow', 'acc', 'soon', 'budget', 'goals', 'in', 'out'];
 const normHome = l => (Array.isArray(l) ? [...new Set(l)].filter(k => typeof k === 'string' && Object.hasOwn(HOME, k)) : null);
@@ -17,7 +17,7 @@ const WIDTHS = { 2: ['⅓', 'een derde'], 3: ['½', 'de helft'], 4: ['⅔', 'twe
 const W_DEF = { flow: 4, in: 3, out: 3 };
 const normHomeW = w => Object.fromEntries(Object.keys(HOME).filter(k => WIDTHS[w?.[k]]).map(k => [k, +w[k]]));
 const wOf = k => S.set.homeW[k] || W_DEF[k] || 2;
-const homeIds = () => (S.set.home || HOME_DEF).filter(k => k !== 'todo' || S.set.auto);
+const homeIds = () => [...(S.set.home || HOME_DEF)];
 const homeEditBtn = () => `<button class="btn ghost full" data-act="home-edit">${icon('sliders', 'i s')} Kaarten aanpassen</button>`;
 
 function freeCard() {
@@ -31,14 +31,9 @@ function lastCard() {
   return `<section class="card tight"><div class="card-h"><h3>Laatste transacties</h3><button class="lnk" data-nav="tx">Alles</button></div>
     ${l.length ? `<div class="list">${l.map(x => row(x)).join('')}</div>` : '<div class="empty">Nog geen transacties.</div>'}</section>`;
 }
-function homeTodoCard() {
-  const l = openTodos();
-  return `<section class="card tight"><div class="card-h"><h3>Taken voor de auto</h3><button class="lnk" data-nav="auto">${l.length > 4 ? `Alle ${l.length}` : 'Open'}</button></div>
-    ${l.length ? `<div class="list">${l.slice(0, 4).map(todoRow).join('')}</div>` : '<div class="empty">Alles is klaar.</div>'}</section>`;
-}
 /* cards = de kaarten die per scherm verschillen (telefoon of computer); de rest is overal gelijk */
 function homeCards(cards, inP) {
-  const all = { soon: soonCard, budget: () => budgetCard(inP), goals: goalsCard, free: freeCard, last: lastCard, todo: homeTodoCard, ...cards };
+  const all = { soon: soonCard, budget: () => budgetCard(inP), goals: goalsCard, free: freeCard, last: lastCard, ...cards };
   return homeIds().map(k => [k, all[k]()]).filter(([, h]) => h);
 }
 
@@ -49,7 +44,7 @@ function homeSpans(ids) {
   ids.forEach(k => { const w = wOf(k); if (used + w > 6) flush(); out[k] = w; line.push(k); used += w; });
   flush(); return out;
 }
-function setHome(ids) { S.set.home = S.set.home?.includes('todo') && !S.set.auto && !ids.includes('todo') ? [...ids, 'todo'] : [...ids]; save(); render(); }
+function setHome(ids) { S.set.home = [...ids]; save(); render(); }
 
 /* ============ Computer: slepen en schalen op het dashboard zelf ============ */
 function deskCards(l) {
@@ -59,7 +54,7 @@ function deskCards(l) {
       <button type="button" class="hc-b" data-hoff="${k}" aria-label="${HOME[k][0]} verbergen" title="Verbergen">${icon('eyeOff', 'i s')}</button></div><span class="hc-rs" title="Sleep om de breedte te wijzigen"></span>`;
   const cards = ids.map(k => `<div class="hc" data-id="${k}" style="grid-column:span ${sp[k]}"><div class="hc-c" ${V.edit ? 'inert' : ''}>${html[k] || `<section class="card tight"><div class="card-h"><h3>${HOME[k][0]}</h3></div><div class="empty">In deze periode leeg.</div></section>`}</div>${V.edit ? bar(k) : ''}</div>`).join('');
   if (!V.edit) return `<div class="hcards">${cards}</div>${homeEditBtn()}`;
-  const off = Object.keys(HOME).filter(k => !ids.includes(k) && (k !== 'todo' || S.set.auto));
+  const off = Object.keys(HOME).filter(k => !ids.includes(k));
   return `<div class="hcards edit">${cards}</div>
     <div class="hc-dock"><div class="hc-add">${off.length ? off.map(k => `<button type="button" class="chip" data-hon="${k}">${icon('plus', 'i xs')}${HOME[k][0]}</button>`).join('') : '<span>Alle kaarten staan op je overzicht.</span>'}</div>
       <button class="btn sec" data-hdef="1">Standaard</button><button class="btn pri" data-act="home-edit">Klaar</button></div>`;
@@ -131,7 +126,7 @@ function bindHomeEdit() {
 function homeSheet() {
   let ids = homeIds();
   const paint = () => {
-    const off = Object.keys(HOME).filter(k => !ids.includes(k) && (k !== 'todo' || S.set.auto));
+    const off = Object.keys(HOME).filter(k => !ids.includes(k));
     const line = (k, on) => `<div class="hs-r" data-id="${k}">${on ? `<button type="button" class="hs-g" aria-label="${HOME[k][0]} verplaatsen: sleep, of gebruik pijl omhoog en omlaag"><i></i><i></i><i></i></button>` : ''}
       <span class="hs-i">${icon(HOME[k][1], 'i s')}</span><b>${HOME[k][0]}</b>
       <button type="button" class="circle sm" data-${on ? 'off' : 'on'}="${k}" aria-label="${HOME[k][0]} ${on ? 'verbergen' : 'toevoegen'}">${icon(on ? 'eyeOff' : 'plus', 'i s')}</button></div>`;

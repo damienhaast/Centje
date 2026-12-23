@@ -997,26 +997,6 @@ html.locked body{overflow:hidden}
 .ch-l .field b{margin-left:auto;font-size:.92rem}
 .ch-l .circle.sm{margin-right:-8px}
 
-/* ---------- Tabblad Auto ---------- */
-/* Telefoon: eerst totaal, taken en wensen, daarna de kosten */
-@media (max-width:1099.98px){.au{display:flex;flex-direction:column}.au-c{display:contents}.au .o1{order:1}}
-.todo .rt{text-align:left;padding:0}
-.todo .rt b,.todo .rt small{white-space:normal}
-.todo.done .rt b{text-decoration:line-through;color:var(--muted)}
-.chk{position:relative;width:26px;height:26px;border-radius:50%;border:2px solid var(--faint);flex:none;padding:0}
-.chk::before{content:"";position:absolute;inset:-11px}
-.chk[aria-pressed=true]{background:var(--lime);border-color:var(--lime)}
-.chk[aria-pressed=true]::after{content:"";position:absolute;left:7px;top:3px;width:6px;height:11px;border:solid var(--lime-ink);border-width:0 2px 2px 0;transform:rotate(45deg)}
-.tag.hi{background:#e5484d;color:#fff}
-.au-t{display:flex;justify-content:space-between;gap:12px;border-top:1px solid var(--line);padding:14px 0;font-size:.9rem}
-.au-t span{color:var(--muted)}
-a.btn{text-decoration:none}
-@media (min-width:1100px){
-  #view > .au{max-width:none;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:start}
-  .au-c{display:flex;flex-direction:column;gap:16px;min-width:0}
-  .au .card{margin:0}
-}
-
 /* ---------- Kaarten op Overzicht ---------- */
 .hc-n{font-size:2rem;font-weight:300;letter-spacing:-.03em}
 .hc-s{margin:4px 0 16px}

@@ -5,6 +5,7 @@
    ========================================================= */
 
 /* Lijsten die later aan Centje zijn toegevoegd. Alles heeft een id, zodat samenvoegen bij het synchroniseren werkt. */
+/* carx, todo en wish horen bij het weggehaalde onderdeel Auto. De app toont ze niet meer, maar gooit ze ook niet weg. */
 const EXTRA_KEYS = ['goals', 'budg', 'carx', 'todo', 'wish'];
 function normExtra(d) {
   const arr = k => (Array.isArray(d?.[k]) ? d[k] : []).filter(x => x && typeof x.id === 'string' && /^[\w-]+$/.test(x.id));
@@ -14,9 +15,7 @@ function normExtra(d) {
   return {
     goals: arr('goals').filter(x => s(x.name) && amt(x.target)).map(x => ({ id: x.id, name: s(x.name, 40), target: x.target, date: day(x.date), acc: typeof x.acc === 'string' ? x.acc : '', have: amt(x.have) || 0 })),
     budg: arr('budg').filter(x => amt(x.amt)).map(x => ({ id: x.id, amt: x.amt })),
-    carx: arr('carx').filter(x => s(x.name) && amt(x.amount) != null && day(x.date)).map(x => ({ id: x.id, name: s(x.name), amount: x.amount, date: x.date, part: CAR_PARTS[x.part] ? x.part : 'ov' })),
-    todo: arr('todo').filter(x => s(x.name)).map(x => ({ id: x.id, name: s(x.name), status: TODO_ST[x.status] ? x.status : 'todo', prio: PRIO[x.prio] ? x.prio : 'midden', part: TODO_PARTS.includes(x.part) ? x.part : 'ov', due: day(x.due), cost: amt(x.cost), note: s(x.note, 300) })),
-    wish: arr('wish').filter(x => s(x.name)).map(x => ({ id: x.id, name: s(x.name), price: amt(x.price), part: CAR_PARTS[x.part] ? x.part : 'ov', link: /^https?:\/\//i.test(x.link || '') ? String(x.link).slice(0, 1500) : '' }))
+    carx: arr('carx'), todo: arr('todo'), wish: arr('wish')
   };
 }
 const normCar = c => Object.fromEntries(['name', 'plate', 'km', 'apk', 'beurt'].map(k => [k, String(c?.[k] ?? '').slice(0, 60)]));
@@ -24,11 +23,14 @@ const normCar = c => Object.fromEntries(['name', 'plate', 'km', 'apk', 'beurt'].
 function keepNew(raw) {
   const o = { ...raw };
   ['cats', ...EXTRA_KEYS].forEach(k => { if (!o[k]) o[k] = S[k]; });
-  if (typeof o.set?.auto !== 'boolean') o.set = { ...o.set, auto: S.set.auto, car: S.set.car };
+  if (!o.set?.car) o.set = { ...o.set, car: S.set.car };
   if (o.set.home === undefined) o.set = { ...o.set, home: S.set.home };
   if (o.set.homeW === undefined) o.set = { ...o.set, homeW: S.set.homeW };
   return o;
 }
+
+/* Datum, met het jaar erbij als dat niet dit jaar is */
+const dayY = s => fmtDay(s) + (s.slice(0, 4) === today().slice(0, 4) ? '' : ' ' + s.slice(0, 4));
 
 /* ============ Klein formulier in een la ============
    fields: [{ k, label, type: text|amt|date, val, ph, max }], chips: [{ k, label, opts: [[id, naam, icoon]], val }]

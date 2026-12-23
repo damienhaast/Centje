@@ -137,7 +137,7 @@ function thisWeek() { const t = new Date(), d = new Date(Date.UTC(t.getFullYear(
 function normalize(d) {
   return { tx: Array.isArray(d?.tx) ? d.tx : [], rec: Array.isArray(d?.rec) ? d.rec : [],
     loon: Array.isArray(d?.loon) ? d.loon.map(w => w.id ? w : { ...w, id: uid() }) : [],
-    acc: normAcc(d), cats: normCats(d?.cats), ...normExtra(d), set: { bal: d?.set?.bal ?? null, balDate: d?.set?.balDate || '', auto: d?.set?.auto === true, car: normCar(d?.set?.car), home: normHome(d?.set?.home), homeW: normHomeW(d?.set?.homeW) } };
+    acc: normAcc(d), cats: normCats(d?.cats), ...normExtra(d), set: { bal: d?.set?.bal ?? null, balDate: d?.set?.balDate || '', car: normCar(d?.set?.car), home: normHome(d?.set?.home), homeW: normHomeW(d?.set?.homeW) } };
 }
 /* Rekeningen: precies één betaalrekening (standaard voor inkomsten, uitgaven en loon)
    en nul of meer spaarrekeningen. Een inkomst of uitgave kan ook op een spaarrekening staan (acc). bal = saldo zoals ingevuld op balDate (null = nog niet ingevuld). */
@@ -255,10 +255,10 @@ function allTx(until) {
 /* ============ UI-state ============ */
 const V = { hide: true, view: 'home', month: today().slice(0, 7), filter: 'all', txa: 'all', ct: 'out', ly: 'alles', period: 'maand', pm: today().slice(0, 7) };
 try { const s = JSON.parse(localStorage.getItem('geld-ui')); if (s) { V.view = s.view || 'home'; V.ly = s.ly || 'alles'; V.period = s.period || 'maand'; } } catch (e) { }
-const TITLES = { tx: 'Transacties', vast: 'Vaste lasten', loon: 'Loon', auto: 'Auto', set: 'Instellingen' };
+const TITLES = { tx: 'Transacties', vast: 'Vaste lasten', loon: 'Loon', set: 'Instellingen' };
 
 /* Tabbladen in de volgorde van de onderbalk; daarmee weten overgang en swipe welke kant op */
-const TABS = ['home', 'tx', 'vast', 'loon'];   // 'auto' komt erbij als dat aanstaat, zie syncTabs()
+const TABS = ['home', 'tx', 'vast', 'loon'];
 let backTo = 'home';          // waar de ✕ in Instellingen naar teruggaat
 let firstPaint = true, entering = true, lastView = null;
 
@@ -322,21 +322,11 @@ function go(v, o = {}) {
   const dir = v === 'set' ? 1 : from === 'set' ? -1 : Math.sign(TABS.indexOf(v) - TABS.indexOf(from)) || 1;
   pageTransition(() => { entering = true; V.view = v; render(); scrollTop(); }, kind, dir, o.fromX || 0);
 }
-/* Tabblad Auto tonen of weghalen. Zonder auto is Centje gewoon de normale versie. */
-function syncTabs() {
-  const on = S.set.auto, btn = $('#nav [data-nav="auto"]');
-  if (on !== TABS.includes('auto')) on ? TABS.push('auto') : TABS.pop();
-  if (on && !btn) $('#nav .nav-foot').insertAdjacentHTML('beforebegin', `<button data-nav="auto" aria-label="Auto">${icon('car')}<span>Auto</span></button>`);
-  if (!on && btn) btn.remove();
-  if (!on && V.view === 'auto') V.view = 'home';
-  if (!on && backTo === 'auto') backTo = 'home';
-}
 function render() {
   applyTheme();
-  syncTabs();
   if (!TITLES[V.view] && V.view !== 'home') V.view = 'home';
   paintTop();
-  const html = ({ home: vHome, tx: vTx, vast: vVast, loon: vLoon, auto: vAuto, set: vSettings }[V.view])();
+  const html = ({ home: vHome, tx: vTx, vast: vVast, loon: vLoon, set: vSettings }[V.view])();
   // Nieuw scherm: alles opnieuw opbouwen. Wijziging binnen hetzelfde scherm (maand, filter, jaar…):
   // alleen aanpassen wat anders is, zodat niets knippert en balken naar hun nieuwe maat glijden.
   if (entering || firstPaint || V.view !== lastView) $('#view').innerHTML = html;
@@ -1099,8 +1089,8 @@ function knownTitles(type) {
 }
 
 /* Transactie of vaste post: stap 1 bedrag (toetsenbord), stap 2 titel, categorie en details */
-function txSheet({ type = 'out', tx = null, rec = null, forceRep = false, date = null, sp = null, dir = 'save', acc = null, car = false, pre = null, done = null } = {}) {
-  const src = tx || rec || pre || {}, cur0 = rec ? amtAt(rec, today()) : 0, m0 = mainAcc().id;
+function txSheet({ type = 'out', tx = null, rec = null, forceRep = false, date = null, sp = null, dir = 'save', acc = null } = {}) {
+  const src = tx || rec || {}, cur0 = rec ? amtAt(rec, today()) : 0, m0 = mainAcc().id;
   const st = {
     type: src.type || type, cat: src.cat || null,
     // rekening van een inkomst of uitgave
@@ -1112,11 +1102,9 @@ function txSheet({ type = 'out', tx = null, rec = null, forceRep = false, date =
     amt: rec ? cur0.toFixed(2).replace('.', ',') : src.amount ? (+src.amount).toFixed(2).replace('.', ',') : '',
     // vaste post: vanaf wanneer een nieuw bedrag geldt ('van' = vanaf een datum, 'alt' = altijd al), en eerdere wijzigingen
     ch: [...(rec?.ch || [])], base: rec?.amount || 0, cur: cur0, mode: 'van', from: today().slice(0, 8) + '01',
-    // auto: onderdeel (interieur, onderhoud…); car = hoort bij het tabblad Auto
-    part: src.part || null, car: car || !!src.part,
     desc: src.desc || src.name || '', date: tx?.date || rec?.start || date || today(), end: rec?.end || '',
     // Desktop: meteen het hele formulier (bedrag typ je gewoon in), telefoon: eerst het toetsenblok
-    step: tx || rec || pre?.amount || isDesk() ? 'det' : 'amt', catSet: !!src.cat
+    step: tx || rec || isDesk() ? 'det' : 'amt', catSet: !!src.cat
   };
   const desk = isDesk();
   const val = () => parseAmt(st.amt || '0') || 0;
@@ -1138,7 +1126,6 @@ function txSheet({ type = 'out', tx = null, rec = null, forceRep = false, date =
   let tabWas = st.type;
   const typeTabs = () => { const i = ti(), f = TT.findIndex(([k]) => k === tabWas), moved = f > -1 && f !== i; tabWas = st.type;
     return `<div class="seg ${moved ? 'moved' : ''}" id="tType" role="tablist" style="--n:${TT.length};--i:${i};--from:${moved ? f : i}"><i class="seg-thumb" aria-hidden="true"></i>${TT.map(([k, l]) => `<button class="${st.type === k ? 'on' : ''}" data-t="${k}" data-l="${l}">${l}</button>`).join('')}</div>`; };
-  const carOn = () => S.set.auto && st.type !== 'tr' && (st.type === 'out' ? st.cat === 'auto' : st.car);
   const changed = () => !!rec && st.rep && val() > 0 && Math.abs(val() - st.cur) > 0.004;
   const whenSub = () => st.mode === 'alt' ? `Alle eerdere keren worden ook ${eur(val())}.` : `Was ${eur(st.cur)}. Eerdere keren blijven zoals ze waren.`;
   const whenBox = () => !rec || !st.rep ? '' : `<div id="fWhen" ${changed() ? '' : 'hidden'}><div class="sec-t" style="margin-top:0">Nieuw bedrag geldt</div>
@@ -1193,8 +1180,6 @@ function txSheet({ type = 'out', tx = null, rec = null, forceRep = false, date =
       <div class="chips" id="fAcc">${S.acc.map(a => `<button class="chip ${st.acc === a.id ? 'on' : ''}" data-a="${a.id}">${icon(accIcon(a))}${esc(a.name)}</button>`).join('')}</div></div>`}
       ${isTr ? '' : `<div class="sh-side"><div class="sec-t">Categorie</div>
       <div class="chips" id="fCats">${catsOf(st.type).map(c => `<button class="chip ${st.cat === c.id ? 'on' : ''}" data-c="${c.id}">${icon(c.icon)}${esc(c.name)}</button>`).join('')}</div></div>`}
-      ${S.set.auto && !isTr ? `<div class="sh-side" id="fPartBox" ${carOn() ? '' : 'hidden'}><div class="sec-t">Interieur of exterieur</div>
-      <div class="chips" id="fPart">${partOpts(COST_PARTS).map(([k, n, ic]) => `<button class="chip ${st.part === k ? 'on' : ''}" data-p="${k}">${icon(ic)}${n}</button>`).join('')}</div></div>` : ''}
       <div class="sec-t">Details</div>
       <div class="fields">
         ${dateField('fDate', st.rep ? 'Eerste keer' : 'Datum')}
@@ -1233,8 +1218,7 @@ function txSheet({ type = 'out', tx = null, rec = null, forceRep = false, date =
     // Een eerdere wijziging weghalen: het bedrag van nu volgt mee, tenzij je zelf al iets anders had ingevuld
     document.querySelectorAll('#sheet [data-chdel]').forEach(b => b.onclick = () => { keep(); const same = !changed(); st.ch.splice(+b.dataset.chdel, 1);
       st.cur = amtAt({ amount: st.base, ch: st.ch }, today()); if (same) st.amt = st.cur.toFixed(2).replace('.', ','); stepDet(); });
-    if ($('#fPart')) $('#fPart').onclick = e => { const b = e.target.closest('[data-p]'); if (!b) return; st.part = st.part === b.dataset.p ? null : b.dataset.p; document.querySelectorAll('#fPart .chip').forEach(x => x.classList.toggle('on', x.dataset.p === st.part)); };
-    const markCat = () => { document.querySelectorAll('#fCats .chip').forEach(x => x.classList.toggle('on', x.dataset.c === st.cat)); if ($('#fPartBox')) $('#fPartBox').hidden = !carOn(); };
+    const markCat = () => { document.querySelectorAll('#fCats .chip').forEach(x => x.classList.toggle('on', x.dataset.c === st.cat)); };
     if ($('#fCats')) $('#fCats').onclick = e => { const b = e.target.closest('[data-c]'); if (!b) return; st.cat = b.dataset.c; st.catSet = true; markCat(); };
     if ($('#fAcc')) $('#fAcc').onclick = e => { const b = e.target.closest('[data-a]'); if (!b) return; st.acc = b.dataset.a; document.querySelectorAll('#fAcc .chip').forEach(x => x.classList.toggle('on', x === b)); };
     if ($('#fDir')) $('#fDir').onclick = e => { const b = e.target.closest('[data-d]'); if (!b || b.dataset.d === st.dir) return; keep(); st.dir = b.dataset.d; stepDet(); };
@@ -1254,8 +1238,6 @@ function txSheet({ type = 'out', tx = null, rec = null, forceRep = false, date =
       } else if (!desc) return bad($('#fDesc'), 'Geef het een titel');
       // Alleen een rekening opslaan als het niet de betaalrekening is
       else if (st.acc !== main.id && accById(st.acc)) extra = { acc: st.acc };
-      // Onderdeel bewaren (ook als het tabblad Auto nu uitstaat); een inkomst voor de auto heeft er altijd een
-      if (!isTr && (st.type === 'out' ? st.cat === 'auto' && st.part : st.car)) extra.part = st.part || 'ov';
       // Nieuw bedrag van een vaste post: vanaf een datum, of altijd al
       let base = rec ? st.base : amt, ch = st.ch;
       if (changed()) {
@@ -1267,7 +1249,6 @@ function txSheet({ type = 'out', tx = null, rec = null, forceRep = false, date =
       if (rec) S.rec = S.rec.filter(x => x.id !== rec.id);
       if (st.rep) S.rec.push({ id: rec?.id || uid(), type: st.type, amount: base, ...(ch.length ? { ch } : {}), cat, name: isTr ? desc : desc || catInfo(cat)[0], start: st.date, freq: st.freq, end: st.end || '', paused: rec?.paused || false, ...extra });
       else S.tx.push({ id: tx?.id || uid(), type: st.type, amount: amt, cat, desc, date: st.date, ...extra });
-      done?.();
       save(); closeSheet(); render(); toast('Opgeslagen');
     };
     if ($('#fDel')) $('#fDel').onclick = async () => {
@@ -1722,9 +1703,6 @@ function vSettings() {
     <p class="note">"Apparaat" volgt de licht- of donkerinstelling van je telefoon.</p>
   </section>
   ${lockCard()}
-  <section class="card"><div class="card-h"><h3>Onderdelen</h3></div>
-    <div class="fields" style="margin:0"><label class="field"><span style="width:auto">Tabblad Auto</span><input type="checkbox" class="sw" id="sAuto" ${S.set.auto ? 'checked' : ''}></label></div>
-    <p class="note">Kosten, taken en wensen voor je auto. Zet je dit uit, dan verdwijnt alleen het tabblad; wat erin staat blijft bewaard.</p></section>
   ${standalone ? '' : `<section class="card"><div class="card-h"><h3>Installeren</h3></div>
     ${installEvt ? `<button class="btn sec full" id="sInstall">${icon('dl', 'i s')} App installeren</button>`
       : `<p class="note" style="margin:0">${ios ? 'Tik in Safari op de deelknop en kies <b>Zet op beginscherm</b>.' : 'Open het Chrome-menu (⋮) en kies <b>App installeren</b>.'}</p>`}</section>`}
@@ -1745,7 +1723,7 @@ function vSettings() {
       <button class="btn sec" id="sExp">${icon('dl', 'i s')} Exporteren</button>
       <button class="btn sec" id="sImp">${icon('ul', 'i s')} Importeren</button>
     </div>
-    <p class="note">Een back-up is een bestand met al je gegevens. Importeren vervangt wat er nu in de app staat. Een loonweken-bestand vervangt alleen je loonweken, een autobestand vult alleen het tabblad Auto aan.</p>
+    <p class="note">Een back-up is een bestand met al je gegevens. Importeren vervangt wat er nu in de app staat. Een loonweken-bestand vervangt alleen je loonweken.</p>
     <input type="file" id="sFile" accept="application/json,.json" hidden>
   </section>
   <button class="btn ghost full" id="sReset">Alles wissen</button>
@@ -1753,7 +1731,6 @@ function vSettings() {
 }
 
 function bindSettings() {
-  $('#sAuto').onchange = e => { S.set.auto = e.target.checked; save(); render(); toast(S.set.auto ? 'Tabblad Auto staat aan' : 'Tabblad Auto staat uit'); };
   // Vingerafdruk / Face ID aan (alleen op telefoon): het apparaat vraagt meteen om te bevestigen
   if ($('#sBio')) $('#sBio').onchange = async e => {
     if (!e.target.checked) { delete Lock.cfg.cred; Lock.store(); return toast(`${Lock.bioName()} uit`); }
@@ -1780,13 +1757,12 @@ function bindSettings() {
       if (!await ask({ title: 'Loonweken importeren?', text: `Je ${S.loon.length ? 'huidige loonweken worden vervangen door' : 'krijgt'} ${n} ${n === 1 ? 'week' : 'weken'} uit dit bestand. Transacties en vaste lasten blijven staan.`, ok: 'Importeren' })) return;
       S.loon = normalize({ loon: d.loon }).loon; save(); render(); return toast(`${n} ${n === 1 ? 'loonweek' : 'loonweken'} geïmporteerd`);
     }
-    if (d?.type === 'centje-auto') return importCar(d);
     if (!Array.isArray(d?.tx) || !Array.isArray(d?.rec) || !Array.isArray(d?.loon)) return toast('Dit is geen geldige back-up');
     if (!await ask({ title: 'Back-up terugzetten?', text: 'Alles wat nu in de app staat, wordt vervangen door de back-up.', ok: 'Terugzetten', danger: true })) return;
     S = normalize(d); save(); render(); toast('Back-up teruggezet');
   };
   $('#sReset').onclick = async () => {
-    if (!await ask({ title: 'Alles wissen?', text: `Alle transacties, vaste lasten, loonweken, rekeningen, eigen categorieën, budgetten, spaardoelen en autogegevens worden gewist${Sync.user ? ', ook online' : ''}. Dit kun je niet ongedaan maken.`, ok: 'Alles wissen', danger: true })) return;
+    if (!await ask({ title: 'Alles wissen?', text: `Alle transacties, vaste lasten, loonweken, rekeningen, eigen categorieën, budgetten en spaardoelen worden gewist${Sync.user ? ', ook online' : ''}. Dit kun je niet ongedaan maken.`, ok: 'Alles wissen', danger: true })) return;
     S = normalize({});
     save(); render(); toast('Alles gewist');
   };
@@ -1946,7 +1922,7 @@ function mergeData(remote, local) {
     out[k] = [...m.values()];
   });
   const a = remote.set.car, b = local.set.car;
-  out.set = { ...remote.set, home: remote.set.home || local.set.home, homeW: { ...local.set.homeW, ...remote.set.homeW }, auto: remote.set.auto || local.set.auto, car: Object.fromEntries(Object.keys(a).map(k => [k, b[k] || a[k]])) };
+  out.set = { ...remote.set, home: remote.set.home || local.set.home, homeW: { ...local.set.homeW, ...remote.set.homeW }, car: Object.fromEntries(Object.keys(a).map(k => [k, b[k] || a[k]])) };
   return normalize(out);
 }
 const Sync = {
@@ -2101,7 +2077,6 @@ function openItem(key) {
   if (src === 'tx') { const t = S.tx.find(x => x.id === id); if (t) txSheet({ tx: t }); }
   else if (src === 'rec') { const r = S.rec.find(x => x.id === id); if (r) txSheet({ rec: r }); }
   else if (src === 'loon') { const w = S.loon.find(x => x.id === id); if (w) (w.ps ? strookSheet(w.ps) : loonSheet(w)); }
-  else if (src === 'carx') { const c = S.carx.find(x => x.id === id); if (c) carxSheet(c); }
 }
 function act(a, el) {
   switch (a) {
@@ -2138,16 +2113,6 @@ function act(a, el) {
     case 'budget': return budgetSheet();
     case 'goal': return goalSheet(S.goals.find(g => g.id === el.dataset.v));
     case 'cy': if ((V.cy || 'jaar') === el.dataset.v) return; V.cy = el.dataset.v; return render();
-    case 'car-out': return carTx('out');
-    case 'car-cost': return carTx('out', { part: V.ckt === 'ext' ? 'ext' : V.ckt === 'ov' ? null : 'int' });
-    case 'ckt': case 'cwt': if ((V[a] || 'int') === el.dataset.v) return; V[a] = el.dataset.v; if (a === 'ckt') V.cAll = false; return render();
-    case 'car-in': return carTx('in');
-    case 'car-more': V.cAll = !V.cAll; return render();
-    case 'car-done': V.cDone = !V.cDone; return render();
-    case 'todo': return todoSheet(S.todo.find(x => x.id === el.dataset.v));
-    case 'todo-ok': return todoToggle(el.dataset.v);
-    case 'wish': return wishSheet(S.wish.find(x => x.id === el.dataset.v));
-    case 'wish-buy': return wishBuy(el.dataset.v);
     case 'acc': return accSheet(el.dataset.v);
     case 'acc-eye': return toggleHide();
     case 'ct': if (V.ct === el.dataset.v) return; V.ct = el.dataset.v; return render();
