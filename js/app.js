@@ -1193,7 +1193,7 @@ function txSheet({ type = 'out', tx = null, rec = null, forceRep = false, date =
       <div class="chips" id="fAcc">${S.acc.map(a => `<button class="chip ${st.acc === a.id ? 'on' : ''}" data-a="${a.id}">${icon(accIcon(a))}${esc(a.name)}</button>`).join('')}</div></div>`}
       ${isTr ? '' : `<div class="sh-side"><div class="sec-t">Categorie</div>
       <div class="chips" id="fCats">${catsOf(st.type).map(c => `<button class="chip ${st.cat === c.id ? 'on' : ''}" data-c="${c.id}">${icon(c.icon)}${esc(c.name)}</button>`).join('')}</div></div>`}
-      ${S.set.auto && !isTr ? `<div class="sh-side" id="fPartBox" ${carOn() ? '' : 'hidden'}><div class="sec-t">Onderdeel van de auto</div>
+      ${S.set.auto && !isTr ? `<div class="sh-side" id="fPartBox" ${carOn() ? '' : 'hidden'}><div class="sec-t">Interieur of exterieur</div>
       <div class="chips" id="fPart">${partOpts(COST_PARTS).map(([k, n, ic]) => `<button class="chip ${st.part === k ? 'on' : ''}" data-p="${k}">${icon(ic)}${n}</button>`).join('')}</div></div>` : ''}
       <div class="sec-t">Details</div>
       <div class="fields">
@@ -2139,6 +2139,8 @@ function act(a, el) {
     case 'goal': return goalSheet(S.goals.find(g => g.id === el.dataset.v));
     case 'cy': if ((V.cy || 'jaar') === el.dataset.v) return; V.cy = el.dataset.v; return render();
     case 'car-out': return carTx('out');
+    case 'car-cost': return carTx('out', { part: V.ckt === 'ext' ? 'ext' : V.ckt === 'ov' ? null : 'int' });
+    case 'ckt': case 'cwt': if ((V[a] || 'int') === el.dataset.v) return; V[a] = el.dataset.v; if (a === 'ckt') V.cAll = false; return render();
     case 'car-in': return carTx('in');
     case 'car-more': V.cAll = !V.cAll; return render();
     case 'car-done': V.cDone = !V.cDone; return render();

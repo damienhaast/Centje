@@ -5,7 +5,7 @@
    en niet meetellen in je saldo. Verder een takenlijst (S.todo) en een wensenlijst (S.wish).
    ========================================================= */
 const CAR_PARTS = { int: ['Interieur', 'palette'], ext: ['Exterieur', 'car'], ond: ['Onderhoud', 'tools'], onv: ['Onverwacht', 'bolt'], vast: ['Vaste lasten', 'repeat'], benz: ['Benzine', 'fuel'], stor: ['Storing', 'bolt'], ov: ['Overig', 'more'] };
-const COST_PARTS = ['int', 'ext', 'ond', 'onv', 'vast', 'ov'], TODO_PARTS = ['int', 'ext', 'ond', 'stor', 'ov'];
+const COST_PARTS = ['int', 'ext'], TODO_PARTS = ['int', 'ext', 'ond', 'stor', 'ov'];
 const TODO_ST = { todo: 'Te doen', busy: 'Bezig', done: 'Klaar' }, PRIO = { hoog: 'Hoog', midden: 'Midden', laag: 'Laag' };
 const partOpts = l => l.map(k => [k, ...CAR_PARTS[k]]);
 
@@ -26,15 +26,21 @@ function todoRow(x) {
     <button class="rt" data-act="todo" data-v="${x.id}"><b>${esc(x.name)}</b><small>${x.status === 'busy' ? '<span class="tag">bezig</span>' : ''}${!done && x.prio === 'hoog' ? '<span class="tag hi">hoog</span>' : ''}${[CAR_PARTS[x.part][0], x.due ? (x.due < t && !done ? 'te laat: ' : 'voor ') + dayY(x.due) : '', x.cost ? 'ca. ' + eur(x.cost) : ''].filter(Boolean).join(' · ')}</small></button></div>`;
 }
 
+/* Kosten en wensen staan in twee tabbladen. Wat bij geen van beide hoort (benzine, verzekering) krijgt een derde
+   tabblad Overig, dat er alleen is als er iets in staat; anders zou het wel meetellen maar nergens te zien zijn. */
+const sideOf = p => p === 'int' || p === 'ext' ? p : 'ov';
+function carTabs(key, items, part) {
+  const has = items.some(x => sideOf(part(x)) === 'ov'), cur = V[key] === 'ext' || (V[key] === 'ov' && has) ? V[key] : 'int';
+  return { cur, list: items.filter(x => sideOf(part(x)) === cur), html: seg(key, [['int', 'Interieur'], ['ext', 'Exterieur'], ...(has ? [['ov', 'Overig']] : [])], cur, key, 'full') };
+}
+
 function vAuto() {
   const t = today(), y = t.slice(0, 4), all = carList(t), list = V.cy === 'alles' ? all : all.filter(x => x.date.startsWith(y));
   const [inn, out] = sums(list), [, mOut] = sums(all.filter(x => x.date.startsWith(t.slice(0, 7)))), c = S.set.car;
-  const parts = {}; list.filter(x => x.type === 'out').forEach(x => { const p = parts[partOf(x)] ||= { v: 0, n: 0 }; p.v += x.amount; p.n++; });
-  const pl = Object.entries(parts).sort((a, b) => b[1].v - a[1].v), max = pl[0]?.[1].v || 1;
-  const show = V.cAll ? list : list.slice(0, 8);
+  const K = carTabs('ckt', list, partOf), show = V.cAll ? K.list : K.list.slice(0, 8), [kIn, kOut] = sums(K.list);
 
   const open = openTodos(), done = S.todo.filter(x => x.status === 'done');
-  const wish = [...S.wish].sort((a, b) => (a.price ?? 1e9) - (b.price ?? 1e9)), wt = wish.reduce((s, w) => s + (w.price || 0), 0);
+  const W = carTabs('cwt', [...S.wish].sort((a, b) => (a.price ?? 1e9) - (b.price ?? 1e9)), w => w.part), wt = W.list.reduce((s, w) => s + (w.price || 0), 0);
 
   return `<div class="au">
   <div class="au-c">
@@ -46,12 +52,13 @@ function vAuto() {
       <div class="actions"><button class="btn pri" data-act="car-out">${icon('plus', 'i s')} Uitgave</button><button class="btn sec" data-act="car-in">${icon('plus', 'i s')} Inkomst</button></div>
     </section>
     <section class="card tight o1">
-      <div class="card-h"><h3>Kosten</h3><span class="lbl">${list.length} ${list.length === 1 ? 'post' : 'posten'}</span></div>
-      ${pl.length ? `<div class="cbars">${pl.map(([k, p]) => `<div class="cbar"><span class="cbar-i">${icon(CAR_PARTS[k][1], 'i s')}</span><span class="cbar-m"><span class="cbar-h"><span>${CAR_PARTS[k][0]}</span><b>${eur(p.v)}</b></span><span class="cbar-t"><i style="width:${Math.max(2, p.v / max * 100)}%"></i></span><small>${p.n}×</small></span></div>`).join('')}</div>` : ''}
-      ${list.length ? `<div class="list au-l">${show.map(x => `<button class="row" data-open="${esc(x.key)}"><span class="av ${x.type === 'in' ? 'fill' : ''}">${icon(CAR_PARTS[partOf(x)][1], 'i s')}</span>
-        <span class="rt"><b>${esc(x.desc || 'Auto')}</b><small>${x.src === 'rec' ? '<span class="tag">vast</span>' : ''}${dayY(x.date)} · ${CAR_PARTS[partOf(x)][0]}${x.src === 'carx' ? ' · alleen hier' : ''}</small></span>
-        <span class="amt ${x.type}">${sgn(x.amount, x.type)}</span></button>`).join('')}</div>` : '<div class="empty">Nog geen kosten. Transacties met categorie Auto of Benzine komen hier vanzelf bij.</div>'}
-      ${list.length > 8 ? `<button class="btn ghost full" data-act="car-more">${V.cAll ? 'Minder tonen' : `Alle ${list.length} tonen`}</button>` : ''}
+      <div class="card-h"><h3>Kosten</h3><button class="lnk" data-act="car-cost">${icon('plus', 'i xs')} Kosten</button></div>
+      ${K.html}
+      ${K.list.length ? `<div class="list">${show.map(x => `<button class="row" data-open="${esc(x.key)}"><span class="av ${x.type === 'in' ? 'fill' : ''}">${icon(CAR_PARTS[partOf(x)][1], 'i s')}</span>
+        <span class="rt"><b>${esc(x.desc || 'Auto')}</b><small>${x.src === 'rec' ? '<span class="tag">vast</span>' : ''}${dayY(x.date)}${x.src === 'carx' ? ' · alleen hier' : ''}</small></span>
+        <span class="amt ${x.type}">${sgn(x.amount, x.type)}</span></button>`).join('')}</div>` : '<div class="empty">Nog geen kosten.</div>'}
+      ${K.list.length > 8 ? `<button class="btn ghost full" data-act="car-more">${V.cAll ? 'Minder tonen' : `Alle ${K.list.length} tonen`}</button>` : ''}
+      ${K.list.length ? `<div class="au-t"><span>Samen</span><b>${kOut - kIn < -0.004 ? '−' : ''}${eur(Math.abs(kOut - kIn))}</b></div>` : ''}
     </section>
   </div>
   <div class="au-c">
@@ -62,7 +69,8 @@ function vAuto() {
     </section>
     <section class="card tight">
       <div class="card-h"><h3>Wensenlijst</h3><button class="lnk" data-act="wish">${icon('plus', 'i xs')} Wens</button></div>
-      ${wish.length ? `<div class="list">${wish.map(w => `<button class="row" data-act="wish" data-v="${w.id}"><span class="av">${icon(CAR_PARTS[w.part][1], 'i s')}</span><span class="rt"><b>${esc(w.name)}</b><small>${CAR_PARTS[w.part][0]}${w.link ? ' · met link' : ''}</small></span><span class="amt">${w.price != null ? eur(w.price) : '<span class="ph">geen prijs</span>'}</span></button>`).join('')}</div>
+      ${W.html}
+      ${W.list.length ? `<div class="list">${W.list.map(w => `<button class="row" data-act="wish" data-v="${w.id}"><span class="av">${icon(CAR_PARTS[w.part][1], 'i s')}</span><span class="rt"><b>${esc(w.name)}</b>${w.link ? '<small>met link</small>' : ''}</span><span class="amt">${w.price != null ? eur(w.price) : '<span class="ph">geen prijs</span>'}</span></button>`).join('')}</div>
         <div class="au-t"><span>Samen</span><b>${eur(wt)}</b></div>` : '<div class="empty">Dingen die je nog wilt kopen.</div>'}
     </section>
   </div></div>`;
@@ -88,7 +96,7 @@ function wishSheet(w = null) {
   formSheet({
     title: w ? 'Wens bewerken' : 'Nieuwe wens', delTitle: 'Wens verwijderen?',
     fields: [{ k: 'name', label: 'Product', val: w?.name, req: 'Geef het een naam' }, { k: 'price', label: 'Prijs', type: 'amt', val: w?.price ?? null }, { k: 'link', label: 'Link', val: w?.link, ph: 'https://', max: 1500 }],
-    chips: [{ k: 'part', label: 'Onderdeel', val: w?.part || 'ext', opts: partOpts(['int', 'ext', 'ond', 'ov']) }],
+    chips: [{ k: 'part', label: 'Onderdeel', val: w?.part || (V.cwt === 'ext' ? 'ext' : 'int'), opts: partOpts(COST_PARTS) }],
     html: w ? `<div class="actions"><button class="btn sec" data-act="wish-buy" data-v="${w.id}">Gekocht</button>${w.link ? `<a class="btn sec" href="${esc(w.link)}" target="_blank" rel="noopener noreferrer">Bekijken</a>` : ''}</div><p class="note">Met "Gekocht" zet je hem bij je uitgaven en gaat hij van deze lijst af.</p>` : '',
     onSave: v => putItem('wish', normExtra({ wish: [{ id: w?.id || uid(), ...v }] }).wish[0]), onDel: w && (() => dropItem('wish', w.id))
   });

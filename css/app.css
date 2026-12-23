@@ -1008,7 +1008,6 @@ html.locked body{overflow:hidden}
 .chk[aria-pressed=true]{background:var(--lime);border-color:var(--lime)}
 .chk[aria-pressed=true]::after{content:"";position:absolute;left:7px;top:3px;width:6px;height:11px;border:solid var(--lime-ink);border-width:0 2px 2px 0;transform:rotate(45deg)}
 .tag.hi{background:#e5484d;color:#fff}
-.au-l{border-top:1px solid var(--line);padding-top:12px}
 .au-t{display:flex;justify-content:space-between;gap:12px;border-top:1px solid var(--line);padding:14px 0;font-size:.9rem}
 .au-t span{color:var(--muted)}
 a.btn{text-decoration:none}
