@@ -1033,7 +1033,8 @@ a.btn{text-decoration:none}
 .hs-r.drag .hs-g{cursor:grabbing}
 @media (min-width:1100px){
   .hcards{display:flex;flex-wrap:wrap;gap:16px}
-  .hc{display:flex;flex:1 1 300px;min-width:0}
-  .hc.h-flow{flex:2 1 440px}.hc.h-in,.hc.h-out{flex-basis:380px}
+  .hc{display:flex;flex:1 1 max(250px,calc(33.33% - 14px));min-width:0}
+  .hc.h-in,.hc.h-out{flex-basis:max(380px,calc(50% - 10px))}
+  .hcards > .dcols{flex:1 1 100%}.dcols.solo{grid-template-columns:minmax(0,1fr)}
   .hc > .card{flex:1}
 }

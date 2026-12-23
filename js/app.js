@@ -716,7 +716,7 @@ function vDeskHome() {
       ${kpi('Inkomsten', inn, 'k-in', { icon: 'up', sub: trend(inn, pin, pp.label) })}
       ${kpi('Uitgaven', out, 'k-out', { icon: 'down', sub: trend(out, pout, pp.label, false) })}
     </div>
-    <div class="hcards">${homeCards({
+    <div class="hcards">${deskCards(homeCards({
       flow: () => `<section class="card flow dk-chart">
         <div class="dk-h"><div><h3>Cashflow</h3><small>${V.period === 'maand' ? 'per dag in ' + p.label : 'per maand in ' + p.y + ' · klik op een maand'}</small></div>
           <div class="legend"><span>Inkomsten</span><span class="o">Uitgaven</span></div></div>
@@ -725,7 +725,7 @@ function vDeskHome() {
       acc: () => accCard(p, 'dk-card'),
       out: () => `<section class="card dk-card"><div class="dk-h"><div><h3>Uitgaven per categorie</h3><small>${p.label} · klik voor de geschiedenis</small></div><span class="lbl">${eur(out)}</span></div>${catBars(inP, 'out')}</section>`,
       in: () => `<section class="card dk-card"><div class="dk-h"><div><h3>Inkomsten per categorie</h3><small>${p.label} · klik voor de geschiedenis</small></div><span class="lbl">${eur(inn)}</span></div>${catBars(inP, 'in')}</section>`
-    }, inP).map(([k, h]) => `<div class="hc h-${k}">${h}</div>`).join('')}</div>
+    }, inP))}</div>
     ${homeEditBtn()}
   </div>`;
 }

@@ -37,6 +37,12 @@ function homeCards(cards, inP) {
   return homeIds().map(k => [k, all[k]()]).filter(([, h]) => h);
 }
 
+/* Computer: Cashflow is breed, met de kaart die erna komt (standaard Rekeningen) er smal naast */
+function deskCards(l) {
+  const box = ([k, h]) => `<div class="hc h-${k}">${h}</div>`, i = l.findIndex(([k]) => k === 'flow');
+  return l.map((c, j) => i > -1 && j === i + 1 ? '' : j !== i ? box(c) : l[i + 1] ? `<div class="dcols">${box(c)}${box(l[i + 1])}</div>` : `<div class="dcols solo">${box(c)}</div>`).join('');
+}
+
 /* ============ Venster om kaarten te kiezen ============ */
 function homeSheet() {
   let ids = homeIds();
