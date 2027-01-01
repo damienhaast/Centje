@@ -35,7 +35,8 @@ const CAT_ICONS = {
   repeat: 'Herhaling', phone: 'Telefoon', laptop: 'Laptop', game: 'Gamen', music: 'Muziek', film: 'Film', ticket: 'Kaartje', camera: 'Camera', palette: 'Hobby', book: 'Boek', cap: 'Opleiding',
   brief: 'Werk', euro: 'Euro', bank: 'Bank', receipt: 'Bon', chart: 'Beleggen', shield: 'Verzekering', gift: 'Cadeau', charity: 'Goed doel', star: 'Ster'
 };
-const icon = (n, cls = 'i') => `<i class="fi fi-rr-${ICONS[n] || ICONS.more} ${cls}" aria-hidden="true"></i>`;
+/* De klasse fi-rr-… bepaalt in blokje.css de kleur, de tekening zelf staat in iconen.js */
+const icon = (n, cls = 'i') => `<svg class="fi fi-rr-${ICONS[n] || ICONS.more} ${cls}" viewBox="0 0 24 24" aria-hidden="true">${TEKENING[n] || TEKENING.more}</svg>`;
 
 /* Standaardcategorieën. Wat je zelf toevoegt, aanpast of verwijdert staat in S.cats. */
 const OUT = {
@@ -115,7 +116,7 @@ function animateCounts(root = document) {
     PREV.set(key, to);
     if (reduce || Math.abs(to - from) < 0.005) return;
     const fmt = v => el.dataset.small === '1' ? eur(v) : money(v, { sign: el.dataset.s === '1' });
-    const dur = Math.min(1100, 500 + Math.log10(Math.abs(to - from) + 1) * 180), t0 = performance.now();
+    const dur = Math.min(750, 350 + Math.log10(Math.abs(to - from) + 1) * 110), t0 = performance.now();
     el.classList.add(to > from ? 'up' : 'down');
     const step = now => { const k = Math.min(1, (now - t0) / dur); el.innerHTML = fmt(from + (to - from) * ease(k)); if (k < 1) requestAnimationFrame(step); else { el.innerHTML = fmt(to); el.classList.remove('up', 'down'); } };
     el.innerHTML = fmt(from); requestAnimationFrame(step);
@@ -334,6 +335,7 @@ function render() {
   lastView = V.view;
   if (V.view === 'set') bindSettings();
   if (isDesk()) { bindDesk(); bindHomeEdit(); } else if (V.view === 'tx') bindTxSearch();
+  paintSide();
   document.querySelectorAll('#nav [data-nav]').forEach(b => b.classList.toggle('on', b.dataset.nav === V.view));
   try { localStorage.setItem('geld-ui', JSON.stringify({ view: V.view, ly: V.ly, period: V.period })); } catch (e) { }
   document.querySelectorAll('.scroll').forEach(sc => sc.scrollLeft = sc.scrollWidth);
@@ -347,6 +349,7 @@ function render() {
   if (entering) reveal(view);
   entering = false;
   moveNavPill();
+  document.body.dataset.view = V.view;
 }
 
 /* ============ Header ============
@@ -359,6 +362,15 @@ function buildTop() {
     <button class="circle top-btn" id="topBtn" data-act="top-btn" aria-label="Instellingen">
       <span class="ib ib-set">${icon('sliders')}</span><span class="ib ib-x">${icon('x')}</span></button>`;
 }
+/* De grijze tweede regel, zoals in Blokje: iets over het scherm zelf */
+function subTitel() {
+  const n = (k, een, meer) => k ? `${k} ${k === 1 ? een : meer}` : '';
+  if (V.view === 'home') return new Date().toLocaleDateString('nl-NL', { weekday: 'long', day: 'numeric', month: 'long' });
+  if (V.view === 'tx') { const [y, m] = V.month.split('-').map(Number); return new Date(y, m - 1, 1).toLocaleDateString('nl-NL', { month: 'long', year: 'numeric' }); }
+  if (V.view === 'vast') return n(S.rec.length, 'vaste post', 'vaste posten');
+  if (V.view === 'loon') return n(S.loon.length, 'week', 'weken');
+  return '';
+}
 function paintTop() {
   const isSet = V.view === 'set';
   setTitle(V.view === 'home' ? greeting() : TITLES[V.view]);
@@ -367,7 +379,7 @@ function paintTop() {
   b.setAttribute('aria-label', isSet ? 'Instellingen sluiten' : 'Instellingen');
   // Desktop: datum onder de titel en de bediening van het scherm rechts in de topbalk
   const desk = isDesk();
-  $('#ttlSub').textContent = desk ? new Date().toLocaleDateString('nl-NL', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) : '';
+  $('#ttlSub').textContent = subTitel();
   // Bijwerken in plaats van opnieuw opbouwen: wat gelijk blijft, beweegt ook niet
   morph($('#topX'), desk ? deskTop() : '');
 }
@@ -414,9 +426,9 @@ function pageTransition(update, kind, dir, fromX = 0) {
   const W = view.offsetWidth, E = 'cubic-bezier(.22,1,.36,1)';
   let outA, inA;
   if (kind === 'fade') {
-    outA = g.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 220, easing: 'linear', fill: 'forwards' });
+    outA = g.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 130, easing: 'linear', fill: 'forwards' });
     inA = view.animate([{ transform: 'translateY(10px)', opacity: 0 }, { transform: 'none', opacity: 1 }],
-      { duration: 560, delay: 100, easing: E, fill: 'backwards' });
+      { duration: 420, delay: 50, easing: E, fill: 'backwards' });
   } else if (kind === 'axis') {
     const D = 56;
     outA = g.animate([{ transform: `translateX(${fromX}px)`, opacity: 1 }, { transform: `translateX(${fromX - dir * D}px)`, opacity: 0 }],
@@ -866,7 +878,7 @@ function accCard(p, cls = '') {
 /* Oogje: alleen de klasse "hid" wisselt; de CSS laat bedragen en puntjes rij voor rij in elkaar overvloeien */
 function toggleHide() {
   V.hide = !V.hide;
-  document.querySelectorAll('.card.acc').forEach(c => c.classList.toggle('hid', V.hide));
+  document.querySelectorAll('.card.acc, #sideA .acc').forEach(c => c.classList.toggle('hid', V.hide));
   document.querySelectorAll('.acc-eye').forEach(b => b.setAttribute('aria-pressed', V.hide));
 }
 /* Bedrag dat met het oogje verborgen kan worden: echt bedrag en puntjes liggen op dezelfde plek,
@@ -1174,7 +1186,7 @@ function txSheet({ type = 'out', tx = null, rec = null, forceRep = false, date =
         ${sps.length ? '' : '<p class="note">Voeg eerst een spaarrekening toe om te kunnen overboeken.</p>'}
         <p class="note sh-desk">Overboeken kan alleen tussen je betaalrekening en een spaarrekening. Het telt niet mee als inkomst of uitgave.</p></div>` : ''}
       <div class="fields">
-        <label class="field"><span>Titel</span><input id="fDesc" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="Optioneel" maxlength="40"></label>
+        <label class="field"><span>Titel</span><input id="fDesc" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="${isTr ? 'Optioneel' : 'Verplicht'}" maxlength="40"></label>
       </div>
       ${isTr || S.acc.length < 2 ? '' : `<div class="sh-side"><div class="sec-t">Rekening</div>
       <div class="chips" id="fAcc">${S.acc.map(a => `<button class="chip ${st.acc === a.id ? 'on' : ''}" data-a="${a.id}">${icon(accIcon(a))}${esc(a.name)}</button>`).join('')}</div></div>`}
@@ -1727,7 +1739,7 @@ function vSettings() {
     <input type="file" id="sFile" accept="application/json,.json" hidden>
   </section>
   <button class="btn ghost full" id="sReset">Alles wissen</button>
-  <div class="about"><img src="icons/icon.svg" alt="" width="40" height="40"><div><b>Centje</b><small>Je geld, per cent bijgehouden</small><small class="credit">Iconen: <a href="https://www.flaticon.com/uicons" target="_blank" rel="noopener">UIcons by Flaticon</a></small></div></div>`;
+  <div class="about"><img src="icons/icon.svg" alt="" width="40" height="40"><div><b>Centje</b><small>Je geld, per cent bijgehouden</small></div></div>`;
 }
 
 function bindSettings() {
@@ -1773,7 +1785,7 @@ const mq = matchMedia('(prefers-color-scheme: dark)');
 function applyTheme() {
   const dark = THEME === 'dark' || (THEME === 'auto' && mq.matches);
   document.documentElement.dataset.theme = dark ? 'dark' : 'light';
-  $('#metaTheme').setAttribute('content', dark ? '#0b0b0c' : '#efefec');
+  $('#metaTheme').setAttribute('content', dark ? '#1d1e21' : '#ffffff');
 }
 mq.addEventListener?.('change', () => render());
 
@@ -2115,6 +2127,8 @@ function act(a, el) {
     case 'cy': if ((V.cy || 'jaar') === el.dataset.v) return; V.cy = el.dataset.v; return render();
     case 'acc': return accSheet(el.dataset.v);
     case 'acc-eye': return toggleHide();
+    case 'quick': return quickSearch();
+    case 'fold': return foldSide(el.dataset.v);
     case 'ct': if (V.ct === el.dataset.v) return; V.ct = el.dataset.v; return render();
     case 'cat-new': return catEditSheet();
     case 'cat-edit': return catEditSheet(catById(el.dataset.v));
@@ -2136,6 +2150,7 @@ document.addEventListener('click', e => {
 });
 document.addEventListener('keydown', e => {
   if (Lock.locked) return;   // vergrendeld: geen sneltoetsen
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k' && isDesk()) { e.preventDefault(); return quickSearch(); }
   if (e.key === 'Escape' && closeMenu()) return;
   if (e.key === 'Escape' && V.edit && !$('#sheet').classList.contains('open')) { V.edit = false; return render(); }
   // Desktop-sneltoets: N = nieuwe transactie (niet tijdens typen of met een venster open)
@@ -2489,11 +2504,7 @@ function lockCard() {
 
 /* ============ Start ============ */
 // Telefoon: onderbalk met vier tabbladen. Desktop: dezelfde knoppen in een zijbalk, plus merk, Instellingen en sync-status.
-$('#nav').innerHTML = '<div class="nav-brand"><img src="icons/icon.svg" alt="" width="36" height="36"><b>Centje</b></div>'
-  + [['home', 'home', 'Overzicht'], ['tx', 'list', 'Transacties'], ['vast', 'cal', 'Vast'], ['loon', 'clock', 'Loon']]
-    .map(([v, ic, l]) => `<button data-nav="${v}" aria-label="${l}">${icon(ic)}<span>${l}</span></button>`).join('')
-  + `<div class="nav-foot"><button data-nav="set" class="nav-set" aria-label="Instellingen">${icon('sliders')}<span>Instellingen</span></button><div id="navUser"></div></div>`
-  + '<i class="nav-pill" aria-hidden="true"></i>';
+$('#nav').innerHTML = navHtml();
 if (V.view === 'set') V.view = 'home';   // de app opent altijd op een tabblad
 buildTop();
 render();

@@ -1,7 +1,7 @@
 'use strict';
 // Online: altijd de nieuwste versie ophalen. Offline: de bewaarde versie tonen.
-const CACHE = 'centje-v63';
-const SHELL = ['./', './index.html', './css/app.css', './js/plannen.js', './js/kaarten.js', './js/app.js', './manifest.webmanifest', './icons/icon-180.png', './icons/icon-192.png', './icons/icon-512.png', './icons/icon.svg'];
+const CACHE = 'centje-v64';
+const SHELL = ['./', './css/app.css', './css/blokje.css', './js/lenis.min.js', './js/iconen.js', './js/zijbalk.js', './js/plannen.js', './js/kaarten.js', './js/app.js', './fonts/geist-latin-wght-normal.woff2', './fonts/geist-latin-ext-wght-normal.woff2', './fonts/geist-extra-wght-normal.woff2', './manifest.webmanifest', './icons/icon-180.png', './icons/icon-192.png', './icons/icon-512.png', './icons/icon.svg'];
 // Verkeer van Firebase (inloggen en database) nooit via de cache laten lopen
 const SKIP = /(^|\.)(googleapis\.com|firebaseapp\.com|google\.com|googleusercontent\.com)$/;
 
@@ -21,6 +21,6 @@ self.addEventListener('fetch', e => {
     fetch(e.request).then(res => {
       if (res && (res.ok || res.type === 'opaque')) { const copy = res.clone(); caches.open(CACHE).then(c => c.put(e.request, copy)); }
       return res;
-    }).catch(async () => (await caches.match(e.request, { ignoreSearch: true })) || (e.request.mode === 'navigate' ? caches.match('./index.html') : undefined))
+    }).catch(async () => (await caches.match(e.request, { ignoreSearch: true })) || (e.request.mode === 'navigate' ? caches.match('./') : undefined))
   );
 });
