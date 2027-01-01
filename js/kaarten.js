@@ -5,16 +5,16 @@
    periode staat altijd bovenaan, want daarmee blader je door de maanden.
    ========================================================= */
 const HOME = {
-  flow: ['Cashflow', 'chart'], acc: ['Rekeningen', 'wallet'], soon: ['Binnenkort', 'cal'], budget: ['Budgetten', 'receipt'], goals: ['Spaardoelen', 'piggy'],
+  flow: ['Verloop', 'chart'], acc: ['Rekeningen', 'wallet'], soon: ['Binnenkort', 'cal'], budget: ['Budgetten', 'receipt'], goals: ['Spaardoelen', 'piggy'],
   in: ['Inkomsten per categorie', 'up'], out: ['Uitgaven per categorie', 'down'],
   // staan standaard uit
   free: ['Vrij te besteden', 'euro'], last: ['Laatste transacties', 'list']
 };
-const HOME_DEF = ['flow', 'acc', 'soon', 'budget', 'goals', 'in', 'out'];
+const HOME_DEF = ['flow', 'acc', 'soon', 'out', 'budget', 'in', 'goals'];
 const normHome = l => (Array.isArray(l) ? [...new Set(l)].filter(k => typeof k === 'string' && Object.hasOwn(HOME, k)) : null);
 /* Breedte op de computer, in zesden van een rij. Zo passen de kaarten altijd precies naast elkaar. */
 const WIDTHS = { 2: ['⅓', 'een derde'], 3: ['½', 'de helft'], 4: ['⅔', 'twee derde'], 6: ['1', 'hele rij'] };
-const W_DEF = { flow: 4, in: 3, out: 3 };
+const W_DEF = { flow: 4, out: 3 };
 const normHomeW = w => Object.fromEntries(Object.keys(HOME).filter(k => WIDTHS[w?.[k]]).map(k => [k, +w[k]]));
 const wOf = k => S.set.homeW[k] || W_DEF[k] || 2;
 const homeIds = () => [...(S.set.home || HOME_DEF)];

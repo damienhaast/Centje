@@ -364,8 +364,8 @@ function buildTop() {
 /* De grijze tweede regel, zoals in Blokje: iets over het scherm zelf */
 function subTitel() {
   const n = (k, een, meer) => k ? `${k} ${k === 1 ? een : meer}` : '';
-  if (V.view === 'home') return new Date().toLocaleDateString('nl-NL', { weekday: 'long', day: 'numeric', month: 'long' });
-  if (V.view === 'tx') { const [y, m] = V.month.split('-').map(Number); return new Date(y, m - 1, 1).toLocaleDateString('nl-NL', { month: 'long', year: 'numeric' }); }
+  if (V.view === 'home') return inzicht();
+  if (V.view === 'tx') { const [y, m] = V.month.split('-').map(Number); const c = allTx(ymd(new Date(y, m, 0))).filter(x => x.date.startsWith(V.month)).length; return `${c || 'Nog geen'} ${c === 1 ? 'transactie' : 'transacties'} in ${MAAND_VOL[m - 1]}`; }
   if (V.view === 'vast') return n(S.rec.length, 'vaste post', 'vaste posten');
   if (V.view === 'loon') return n(S.loon.length, 'week', 'weken');
   return '';
@@ -518,15 +518,6 @@ function period() {
 }
 const greeting = () => { const h = new Date().getHours(); return h < 6 ? 'Goedenacht' : h < 12 ? 'Goedemorgen' : h < 18 ? 'Goedemiddag' : 'Goedenavond'; };
 
-/* Barcode-grafiek per dag (maand) */
-function dayCode(list, p) {
-  const days = new Date(p.y, p.m, 0).getDate(), net = Array(days).fill(0), mov = Array(days).fill(0);
-  list.filter(x => x.type !== 'tr').forEach(x => { const d = +x.date.slice(8) - 1; net[d] += x.type === 'in' ? x.amount : -x.amount; mov[d] += x.amount; });
-  const max = Math.max(1, ...mov);
-  return `<div class="code" aria-hidden="true">${mov.map((v, i) => `<i class="${v === 0 ? 'z' : net[i] > 0 ? 'p' : ''}" style="height:${v === 0 ? 6 : Math.max(12, v / max * 100)}%"></i>`).join('')}</div>
-    <div class="axis"><span>1 ${MAAND[p.m - 1]}</span><span>15</span><span>${days} ${MAAND[p.m - 1]}</span></div>
-    <div class="legend day"><span>Inkomsten</span><span class="o">Uitgaven</span></div>`;
-}
 /* Kolommen per maand (jaar) */
 function monthCols(all, y, t) {
   const ms = []; for (let i = 0; i < 12; i++) { const k = `${y}-${pad(i + 1)}`; const [a, b] = sums(all.filter(x => x.date.startsWith(k) && x.date <= t)); ms.push({ k, a, b, l: MAAND[i] }); }
@@ -547,45 +538,30 @@ function seg(key, opts, cur, act, cls = '') {
 
 /* ============ Dashboard ============ */
 function vHome() {
-  if (isDesk()) return vDeskHome();
-  const t = today(), p = period();
-  const inP = allTx(p.to).filter(x => x.date >= p.from && x.type !== 'tr');
-  const done = inP.filter(x => x.date <= t), planned = inP.filter(x => x.date > t);
-  const [inn, out] = sums(inP), [ri, ro] = sums(inP.filter(x => x.src === 'rec'));
-  const pp = prevPeriod(p), [pin, pout] = sums(allTx(pp.to).filter(x => x.date >= pp.from && x.type !== 'tr'));
-
-  const tiles = (type) => {
-    const e = catList(inP, type);
-    if (!e.length) return `<div class="empty">Nog geen ${type === 'in' ? 'inkomsten' : 'uitgaven'} in deze periode.</div>`;
-    return `<div class="tiles">${e.map(([c, { v, n }]) => { const [name, ic] = catInfo(c);
-      return `<button class="tile" data-act="cat" data-v="${c}"><span class="tile-i">${icon(ic, 'i')}</span><span class="dot ${type}"></span>
-        <small><span class="tn">${esc(name)}</span> · ${n}×</small><b class="tile-v">${eur(v)}</b></button>`; }).join('')}</div>`;
+  const t = today(), p = period(), pp = prevPeriod(p), desk = isDesk(), bezig = loopt(p);
+  const inP = allTx(p.to).filter(x => x.date >= p.from && x.type !== 'tr'), vorig = allTx(pp.to).filter(x => x.date >= pp.from && x.type !== 'tr');
+  const done = inP.filter(x => x.date <= t), plan = inP.length - done.length;
+  const [inn, out] = sums(inP), [pin, pout] = sums(vorig), res = inn - out, dif = res - (pin - pout);
+  const naam = pNaam(p), pl = V.period === 'jaar' ? pp.label : MAAND_VOL[+pp.from.slice(5, 7) - 1], pk = desk ? pl : pp.label;
+  const zin = bezig ? restDagen(p) : !vorig.length || Math.abs(dif) < 1 ? '' : `${eur0(dif)} ${dif > 0 ? 'meer' : 'minder'} dan in ${pl}`;
+  const op = opening({
+    nav: desk ? '' : pnav('p', p.label) + seg('period', [['maand', 'Maand'], ['jaar', 'Jaar']], V.period, 'period'),
+    label: `Resultaat ${naam}`, n: res, key: 'h-res', sign: res < 0, zin,
+    cijfers: kpi('Inkomsten', inn, 'h-in', { sub: bezig ? '' : trend(inn, pin, pk) }) + kpi('Uitgaven', out, 'h-out', { sub: bezig ? '' : trend(out, pout, pk, false) }),
+    balk: geldbalk(catDelen(inP), inn)
+  });
+  const aantal = `${done.length} ${done.length === 1 ? 'transactie' : 'transacties'}${plan ? `, ${plan} gepland` : ''}`;
+  const flow = () => {
+    if (V.period === 'maand') return `<section class="card flow"><div class="dk-h"><div><h3>Uitgavenverloop</h3><small>${aantal}</small></div>
+      <div class="legend ln-l"><span class="nu">${naam}</span>${vorig.length ? `<span class="oud">${pl}</span>` : ''}</div></div>${verloop(p, inP, vorig)}</section>`;
+    const leg = '<div class="legend"><span>Inkomsten</span><span class="o">Uitgaven</span></div>';
+    const yAll = allTx(`${p.y}-12-31`), bars = MAAND.map((l, i) => { const k = `${p.y}-${pad(i + 1)}`, [a, b] = sums(yAll.filter(x => x.date.startsWith(k)));
+      return { a, b, cur: k === t.slice(0, 7), fut: k > t.slice(0, 7), xl: l, tip: `${l} ${p.y}|Inkomsten ${eur(a)}|Uitgaven ${eur(b)}|Resultaat ${eur(a - b)}`, act: 'pick-month', v: k }; });
+    return `<section class="card flow ${desk ? 'dk-chart' : ''}"><div class="dk-h"><div><h3>Per maand</h3><small>${aantal}</small></div>${desk ? leg : ''}</div>${desk ? deskChart(bars) : monthCols(yAll, p.y, t)}</section>`;
   };
-  const hero = `<section class="card">
-    <div class="card-h">
-      <div class="pnav">
-        <button class="circle sm" data-act="p-prev" aria-label="Vorige periode">${icon('left', 'i s')}</button>
-        <button class="pn-l" data-act="p-pick" aria-label="Kies een ${V.period === 'jaar' ? 'jaar' : 'maand'}">${p.label}</button>
-        <button class="circle sm" data-act="p-next" aria-label="Volgende periode">${icon('right', 'i s')}</button>
-      </div>
-      ${seg('period', [['maand', 'Maand'], ['jaar', 'Jaar']], V.period, 'period')}
-    </div>
-    <div class="big">${cnt(inn - out, 'h-res', { sign: true })}</div>
-    <div class="hero-tr">${trend(inn - out, pin - pout, pp.label)}</div>
-  </section>`;
-  const flow = `<section class="card flow">
-    <div class="flow-h"><div><b>Cashflow</b><small>${done.length} transacties · ${planned.length} gepland</small></div>
-      <div class="flow-v"><small>Vaste posten</small><b>${cnt(ri - ro, 'h-fix', { sign: true, small: true })}</b></div></div>
-    ${V.period === 'maand' ? dayCode(done, p) : monthCols(allTx(p.to), p.y, t)}
-    <div class="grid">
-      <div><div class="v">${cnt(inn, 'h-in')}</div><div class="k">Inkomsten</div><div class="kt">${trend(inn, pin, pp.label)}</div></div>
-      <div><div class="v">${cnt(out, 'h-out')}</div><div class="k">Uitgaven</div><div class="kt">${trend(out, pout, pp.label, false)}</div></div>
-    </div>
-  </section>`;
-  return `
-  ${hero}
-  ${homeCards({ flow: () => flow, acc: () => accCard(p), in: () => `<div class="sec-h"><h3>Inkomsten</h3></div>${tiles('in')}`, out: () => `<div class="sec-h"><h3>Uitgaven</h3></div>${tiles('out')}` }, inP).map(([, h]) => h).join('\n')}
-  ${homeEditBtn()}`;
+  const cat = (type, kop, som) => `<section class="card dk-card"><div class="dk-h"><h3>${kop}</h3><span class="lbl">${eur(som)}</span></div>${catBars(inP, type)}</section>`;
+  const cards = homeCards({ flow, acc: () => accCard(p, desk ? 'dk-card' : ''), out: () => cat('out', 'Uitgaven per categorie', out), in: () => cat('in', 'Inkomsten per categorie', inn) }, inP);
+  return desk ? `<div class="desk">${op}${deskCards(cards)}</div>` : `${op}${cards.map(([, h]) => h).join('\n')}${homeEditBtn()}`;
 }
 
 /* ============ Desktop ============
@@ -618,7 +594,7 @@ function deskTop() {
 function kpi(label, v, key, o = {}) {
   return `<div class="kpi ${o.cls || ''}"><span class="kpi-l">${o.icon ? icon(o.icon, 'i xs') : ''}${label}</span>
     <b class="kpi-v">${v == null ? '<span class="ph">—</span>' : cnt(v, key, { sign: o.sign })}</b>
-    <small class="kpi-s">${o.sub || '&nbsp;'}</small></div>`;
+    <small class="kpi-s">${o.sub || ''}</small></div>`;
 }
 /* Aandeel als "12%" (onder de 10% met één decimaal) */
 const pctS = f => { const p = (f || 0) * 100; return (p > 0 && p < 10 ? p.toLocaleString('nl-NL', { maximumFractionDigits: 1 }) : Math.round(p)) + '%'; };
@@ -626,8 +602,8 @@ const pctS = f => { const p = (f || 0) * 100; return (p > 0 && p < 10 ? p.toLoca
 function trend(cur, prev, label, upIsGood = true) {
   if (!prev || Math.abs(prev) < 0.005) return '';
   const pct = (cur - prev) / Math.abs(prev) * 100, up = pct >= 0, good = up === upIsGood;
-  if (Math.abs(pct) < 0.5) return `<span class="tr-d bad" title="t.o.v. ${label}">gelijk</span>`;
-  return `<span class="tr-d ${good ? 'good' : 'bad'}" title="t.o.v. ${label}">${icon(up ? 'up' : 'down', 'i xs')}${Math.abs(pct) >= 1000 ? '999+' : Math.round(Math.abs(pct))}%</span>`;
+  if (Math.abs(pct) < 0.5) return `<span class="tr-d">gelijk aan ${label}</span>`;
+  return `<span class="tr-d ${good ? 'good' : 'bad'}">${icon(up ? 'up' : 'down', 'i xs')}${Math.abs(pct) >= 1000 ? 'veel' : Math.round(Math.abs(pct)) + '%'} ${up ? 'meer' : 'minder'} dan ${label}</span>`;
 }
 function prevPeriod(p) {
   if (V.period === 'jaar') return { from: `${p.y - 1}-01-01`, to: `${p.y - 1}-12-31`, label: String(p.y - 1) };
@@ -690,61 +666,21 @@ function txTable(list, o = {}) {
 /* Enter op een tabelrij opent hem, net als klikken */
 document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches?.('tr[data-open]')) openItem(e.target.dataset.open); });
 
-/* ---------- Overzicht ---------- */
-function vDeskHome() {
-  const t = today(), p = period(), pp = prevPeriod(p);
-  const all = allTx(p.to), inP = all.filter(x => x.date >= p.from && x.type !== 'tr');
-  const [inn, out] = sums(inP), [pin, pout] = sums(allTx(pp.to).filter(x => x.date >= pp.from));
-
-  // Grafiek: per dag (maand) of per maand (jaar)
-  let bars;
-  if (V.period === 'maand') {
-    const days = new Date(p.y, p.m, 0).getDate();
-    bars = Array.from({ length: days }, (_, i) => {
-      const d = `${V.pm}-${pad(i + 1)}`, [a, b] = sums(inP.filter(x => x.date === d));
-      return { a, b, cur: d === t, fut: d > t, xl: [1, 5, 10, 15, 20, 25, days].includes(i + 1) ? i + 1 : '', tip: `${fmtDay(d)}|In ${eur(a)}|Uit ${eur(b)}` };
-    });
-  } else {
-    const yAll = allTx(`${p.y}-12-31`);
-    bars = MAAND.map((l, i) => {
-      const k = `${p.y}-${pad(i + 1)}`, [a, b] = sums(yAll.filter(x => x.date.startsWith(k)));
-      return { a, b, cur: k === t.slice(0, 7), fut: k > t.slice(0, 7), xl: l, tip: `${l} ${p.y}|In ${eur(a)}|Uit ${eur(b)}|Resultaat ${eur(a - b)}`, act: 'pick-month', v: k };
-    });
-  }
-  return `<div class="desk">
-    <div class="kpis k3">
-      ${kpi('Resultaat', inn - out, 'k-res', { cls: 'dark', sign: true, sub: trend(inn - out, pin - pout, pp.label) })}
-      ${kpi('Inkomsten', inn, 'k-in', { icon: 'up', sub: trend(inn, pin, pp.label) })}
-      ${kpi('Uitgaven', out, 'k-out', { icon: 'down', sub: trend(out, pout, pp.label, false) })}
-    </div>
-    ${deskCards(homeCards({
-      flow: () => `<section class="card flow dk-chart">
-        <div class="dk-h"><div><h3>Cashflow</h3><small>${V.period === 'maand' ? 'per dag in ' + p.label : 'per maand in ' + p.y + ' · klik op een maand'}</small></div>
-          <div class="legend"><span>Inkomsten</span><span class="o">Uitgaven</span></div></div>
-        ${deskChart(bars)}
-      </section>`,
-      acc: () => accCard(p, 'dk-card'),
-      out: () => `<section class="card dk-card"><div class="dk-h"><div><h3>Uitgaven per categorie</h3><small>${p.label} · klik voor de geschiedenis</small></div><span class="lbl">${eur(out)}</span></div>${catBars(inP, 'out')}</section>`,
-      in: () => `<section class="card dk-card"><div class="dk-h"><div><h3>Inkomsten per categorie</h3><small>${p.label} · klik voor de geschiedenis</small></div><span class="lbl">${eur(inn)}</span></div>${catBars(inP, 'in')}</section>`
-    }, inP))}
-  </div>`;
-}
-
 /* ---------- Transacties ---------- */
 function vDeskTx() {
   const [y, mo] = V.month.split('-').map(Number), end = ymd(new Date(y, mo, 0));
   const id = txView(), all = onAcc(allTx(end).filter(x => x.date.startsWith(V.month)), id);
   const [a, b] = sums(all), sv = trNet(id, V.month + '-01', end, all);
-  const pk = ymd(new Date(y, mo - 2, 1)).slice(0, 7), pEnd = ymd(new Date(y, mo - 1, 0)), [pa, pb] = sums(onAcc(allTx(pEnd).filter(x => x.date.startsWith(pk)), id)), pl = MAAND[(mo + 10) % 12];
+  const pk = ymd(new Date(y, mo - 2, 1)).slice(0, 7), pEnd = ymd(new Date(y, mo - 1, 0)), [pa, pb] = sums(onAcc(allTx(pEnd).filter(x => x.date.startsWith(pk)), id)), pl = MAAND_VOL[(mo + 10) % 12], bezig = end > today();
   const list = V.filter === 'all' ? all : all.filter(x => x.type === V.filter);
   const sp = accById(id)?.type === 'spaar';
   return `<div class="desk">
     ${S.acc.length > 1 ? `<div class="tb-row dk-acc">${accSeg('tb-seg')}</div>` : ''}
     <div class="kpis">
-      ${kpi('Resultaat', a - b, 't-res', { cls: 'dark', sign: true, sub: trend(a - b, pa - pb, pl) })}
-      ${kpi('Inkomsten', a, 't-in', { icon: 'up', sub: trend(a, pa, pl) })}
-      ${kpi('Uitgaven', b, 't-out', { icon: 'down', sub: trend(b, pb, pl, false) })}
-      ${kpi(sp ? 'Overboekingen' : 'Naar spaar', sv, 't-sv', { icon: sp ? 'transfer' : 'piggy', sign: sp, sub: sp ? 'netto erbij deze maand' : 'netto deze maand' })}
+      ${kpi('Resultaat', a - b, 't-res', { sign: a < b, sub: bezig ? 'tot nu toe' : trend(a - b, pa - pb, pl) })}
+      ${kpi('Inkomsten', a, 't-in', { sub: bezig ? '' : trend(a, pa, pl) })}
+      ${kpi('Uitgaven', b, 't-out', { sub: bezig ? '' : trend(b, pb, pl, false) })}
+      ${kpi(sp ? 'Overboekingen' : 'Naar spaar', sv, 't-sv', { sign: sp, sub: sp ? 'netto erbij deze maand' : 'netto deze maand' })}
     </div>
     <section class="card dk-card">
       <div class="dk-h tb-row">
@@ -778,17 +714,15 @@ function vDeskVast() {
   const col = (title, list, empty, sum) => `<section class="card dk-card">
       <div class="dk-h"><div><h3>${title}</h3><small>${list.length} ${list.length === 1 ? 'post' : 'posten'}</small></div><span class="lbl">${eur(sum)} p/m</span></div>
       ${list.length ? `<div class="list">${list.sort(byName).map(recRow).join('')}</div>` : `<div class="empty">${empty}</div>`}</section>`;
+  const delen = [...act.filter(r => r.type === 'out').map(r => ({ l: r.name || catInfo(r.cat)[0], v: monthly(r), ic: catInfo(r.cat)[1], act: 'open', dv: 'rec:' + r.id })), ...(fs > 0 ? [{ l: 'Sparen', v: fs, ic: 'piggy' }] : [])].sort((a, b) => b.v - a.v);
+  const op = opening({ label: 'Vrij te besteden per maand', n: fi - fo - fs, key: 'v-free', sign: fi - fo - fs < 0, zin: 'na je vaste lasten en sparen',
+    cijfers: kpi('Inkomsten', fi, 'v-in') + kpi('Lasten', fo, 'v-out') + kpi('Sparen', fs, 'v-sv'), balk: geldbalk(delen, fi, { eur: true, rest: 'Vrij te besteden', tekort: 'boven je vaste inkomsten' }) });
   return `<div class="desk">
-    <div class="kpis">
-      ${kpi('Vrij te besteden', fi - fo - fs, 'v-free', { cls: 'dark', sign: true, sub: 'per maand, na lasten' })}
-      ${kpi('Vaste inkomsten', fi, 'v-in', { icon: 'up', sub: 'per maand' })}
-      ${kpi('Vaste lasten', fo, 'v-out', { icon: 'down', sub: 'per maand' })}
-      ${kpi('Vast sparen', fs, 'v-sv', { icon: 'piggy', sub: 'per maand' })}
-    </div>
+    ${op}
     <div class="dgrid3">
-      ${col('Vaste inkomsten', S.rec.filter(r => r.type === 'in'), 'Bijvoorbeeld studiefinanciering of zorgtoeslag.', fi)}
-      ${col('Abonnementen en lasten', S.rec.filter(r => r.type === 'out'), 'Bijvoorbeeld Spotify, telefoon of zorgverzekering.', fo)}
-      ${col('Vaste overboekingen', S.rec.filter(r => r.type === 'tr'), 'Bijvoorbeeld elke maand een vast bedrag naar je spaarrekening.', Math.abs(fs))}
+      ${col('Inkomsten', S.rec.filter(r => r.type === 'in'), 'Bijvoorbeeld studiefinanciering of zorgtoeslag.', fi)}
+      ${col('Lasten', S.rec.filter(r => r.type === 'out'), 'Bijvoorbeeld Spotify, telefoon of zorgverzekering.', fo)}
+      ${col('Overboekingen', S.rec.filter(r => r.type === 'tr'), 'Bijvoorbeeld elke maand een vast bedrag naar je spaarrekening.', Math.abs(fs))}
     </div>
     <p class="note dk-note">Vaste posten komen automatisch op hun datum in je transacties.</p>
   </div>`;
@@ -809,16 +743,9 @@ function vDeskLoon() {
   const P = py ? S.loon.filter(w => jaarL(w) === py) : [], pWeeks = new Set(P.map(w => w.wk)).size;
   const pn = P.reduce((s, w) => s + calcL(w).n, 0), pu = P.reduce((s, w) => s + w.u1 + w.u2, 0);
   return `<div class="desk">
-    <div class="kpis">
-      ${kpi('Netto loon', tn, 'l-net', { cls: 'dark', sub: V.ly === 'alles' ? 'alle jaren' : 'in ' + V.ly })}
-      ${kpi('Bruto', tb, 'l-b', { sub: 'voor inhoudingen' })}
-      ${kpi('Gem. per week', weeks ? tn / weeks : 0, 'l-avg', { sub: py && pWeeks && weeks ? trend(tn / weeks, pn / pWeeks, py) : `${weeks} ${weeks === 1 ? 'week' : 'weken'} gewerkt` })}
-      <div class="kpi"><span class="kpi-l">${icon('clock', 'i xs')}Gewerkte uren</span><b class="kpi-v">${num(tu)}</b><small class="kpi-s">${weeks ? num(tu / weeks) + ' uur per week' + (py && pWeeks ? ' · ' + trend(tu / weeks, pu / pWeeks, py) : '') : '&nbsp;'}</small></div>
-    </div>
-    <div class="kpis k2">
-      ${kpi('Ingehouden loonheffing', tl, 'l-lb', { icon: 'down', sub: tb > 0 ? `${pctS(tl / tb)} van je bruto` : '&nbsp;' })}
-      ${kpi('Reiskosten', tr, 'l-rk', { icon: 'up', sub: weeks ? `${eur(tr / weeks)} per week · ${pctS(tn > 0 ? tr / tn : 0)} van netto` : '&nbsp;' })}
-    </div>
+    ${opening({ label: 'Netto loon' + (V.ly === 'alles' ? '' : ' in ' + V.ly), n: tn, key: 'l-net', sign: false, zin: `${weeks} ${weeks === 1 ? 'week' : 'weken'} gewerkt`,
+    cijfers: kpi('Per week', weeks ? tn / weeks : 0, 'l-avg', { sub: py && pWeeks && weeks ? trend(tn / weeks, pn / pWeeks, py) : '' }) + `<div class="kpi"><span class="kpi-l">Uren</span><b class="kpi-v">${num(tu)}</b><small class="kpi-s">${weeks ? num(tu / weeks) + ' per week' : '&nbsp;'}</small></div>` + kpi('Bruto', tb, 'l-b', { sub: tb > 0 ? pctS(tl / tb) + ' ingehouden' : '' }),
+    balk: geldbalk([{ l: 'Nettoloon', v: tb - tl, ic: 'brief' }, { l: 'Loonheffing', v: tl, ic: 'more' }, { l: 'Reiskosten', v: tr, ic: 'car' }], tb + tr, { eur: true, cls: 'smal' }) })}
     <section class="card flow dk-chart">
       <div class="dk-h"><div><h3>Netto per week</h3><small>${wl.length < weeks ? 'laatste ' + wl.length + ' weken' : 'alle weken'}</small></div></div>
       ${bars.length ? deskChart(bars, { cls: 'single' }) : '<div class="empty">Nog geen weken.</div>'}
@@ -848,9 +775,8 @@ function catBars(list, type) {
   return `<div class="cbars">${e.map(([c, { v, n }]) => { const [name, ic] = catInfo(c);
     return `<button class="cbar" data-act="cat" data-v="${c}">
       <span class="cbar-i">${icon(ic, 'i s')}</span>
-      <span class="cbar-m"><span class="cbar-h"><span class="tn">${esc(name)}</span><b>${eur(v)}</b></span>
-        <span class="cbar-t"><i class="${type}" style="width:${Math.max(2, v / max * 100)}%"></i></span>
-        <small>${Math.round(v / tot * 100)}% · ${n}×</small></span></button>`; }).join('')}</div>`;
+      <span class="cbar-m"><span class="cbar-h"><span class="tn">${esc(name)} <em>${n}×</em></span><b><em>${pctS(v / tot)}</em> ${eur(v)}</b></span>
+        <span class="cbar-t"><i class="${type}" style="width:${Math.max(2, v / max * 100)}%"></i></span></span></button>`; }).join('')}</div>`;
 }
 
 /* Rekeningen op het overzicht: saldo aan het eind van de periode (of nu) en hoeveel erbij kwam */
@@ -922,31 +848,17 @@ function vTx() {
   let list = onAcc(allTx(end).filter(x => x.date.startsWith(V.month)), id);
   const [a, b] = sums(list), sv = trNet(id, V.month + '-01', end, list);
   const hasTr = list.some(x => x.type === 'tr');
-  const pk = ymd(new Date(y, m - 2, 1)).slice(0, 7), [pa, pb] = sums(onAcc(allTx(ymd(new Date(y, m - 1, 0))).filter(x => x.date.startsWith(pk)), id)), pl = MAAND[(m + 10) % 12];
   if (V.filter !== 'all') list = list.filter(x => x.type === V.filter);
-  let html = '', last = '';
-  list.forEach(x => { if (x.date !== last) { html += `${last ? '</div>' : ''}<div class="day">${fmtLong(x.date)}</div><div class="list">`; last = x.date; } html += row(x, { noDate: true, acc: id === 'all' ? null : id }); });
-  if (last) html += '</div>';
+  const dagen = new Map(); list.forEach(x => dagen.set(x.date, [...(dagen.get(x.date) || []), x]));
+  // Bij meer dan één transactie op een dag staat het dagtotaal erbij
+  const html = [...dagen].map(([d, l]) => { const [i, u] = sums(l), net = i - u, n = l.filter(x => x.type !== 'tr').length;
+    return `<div class="day"><span>${fmtLong(d)}</span>${n > 1 ? `<b>${sgn(Math.abs(net), net >= 0 ? 'in' : 'out')}</b>` : ''}</div><div class="list">${l.map(x => row(x, { noDate: true, acc: id === 'all' ? null : id })).join('')}</div>`; }).join('');
   return `
-  <section class="card">
-    <div class="card-h">
-      <div class="pnav">
-        <button class="circle sm" data-act="m-prev" aria-label="Vorige maand">${icon('left', 'i s')}</button>
-        <button class="pn-l" data-act="m-pick" aria-label="Kies een maand">${MAAND[m - 1]} ${y}</button>
-        <button class="circle sm" data-act="m-next" aria-label="Volgende maand">${icon('right', 'i s')}</button>
-      </div>
-      <span class="lbl">${list.length} items</span>
-    </div>
-    <div class="big">${cnt(a - b, 't-res', { sign: true })}</div>
-    <div class="hero-tr">${trend(a - b, pa - pb, pl)}</div>
-    <div class="pills">
-      <span class="pill">In <b>${eur(a)}</b></span>
-      <span class="pill">Uit <b>${eur(b)}</b></span>
-      ${hasTr ? `<span class="pill">${sp ? 'Overboekingen' : 'Naar spaar'} <b>${sv < -0.004 ? '−' : sp && sv > 0.004 ? '+' : ''}${eur(Math.abs(sv))}</b></span>` : ''}
-    </div>
-    <div class="actions" style="grid-template-columns:1fr"><button class="btn pri" data-act="tx-new">${icon('plus', 'i s')} Transactie toevoegen</button></div>
+  <section class="op">
+    <div class="op-nav">${pnav('m', `${MAAND[m - 1]} ${y}`)}${S.acc.length < 3 ? accSeg('acc-seg') : ''}</div>
+    <div class="kpis${hasTr ? '' : ' twee'}">${kpi('Inkomsten', a, 't-in')}${kpi('Uitgaven', b, 't-out')}${hasTr ? kpi(sp ? 'Overgeboekt' : 'Naar spaar', sv, 't-sv', { sign: sp }) : ''}</div>
   </section>
-  ${accSeg('full acc-seg')}
+  ${S.acc.length < 3 ? '' : accSeg('full acc-seg')}
   ${seg('filter', [['all', 'Alles'], ['in', 'Inkomsten'], ['out', 'Uitgaven']], V.filter, 'filter', 'full')}
   <label class="search m">${icon('search', 'i xs')}<input id="txSearchM" type="search" placeholder="Zoek in alle maanden" aria-label="Zoeken in alle transacties" autocomplete="off"></label>
   <section class="card tight">${norm(V.q) ? txFound(norm(V.q)) : html || '<div class="empty" style="padding-top:4px">Geen transacties in deze maand.</div>'}</section>`;
@@ -969,27 +881,22 @@ function vVast() {
   const m = mainAcc().id, fs = act.filter(r => r.type === 'tr').reduce((s, r) => s + (r.from === m ? 1 : r.to === m ? -1 : 0) * monthly(r), 0);
   const byName = (a, b) => (a.name || '').localeCompare(b.name || '');
   const rin = S.rec.filter(r => r.type === 'in').sort(byName), rout = S.rec.filter(r => r.type === 'out').sort(byName), rtr = S.rec.filter(r => r.type === 'tr');
+  const delen = [...act.filter(r => r.type === 'out').map(r => ({ l: r.name || catInfo(r.cat)[0], v: monthly(r), ic: catInfo(r.cat)[1], act: 'open', dv: 'rec:' + r.id })), ...(fs > 0 ? [{ l: 'Sparen', v: fs, ic: 'piggy' }] : [])].sort((a, b) => b.v - a.v);
+  const op = opening({ label: 'Vrij te besteden per maand', n: fi - fo - fs, key: 'v-free', sign: fi - fo - fs < 0, zin: 'na je vaste lasten en sparen',
+    cijfers: kpi('Inkomsten', fi, 'v-in') + kpi('Lasten', fo, 'v-out') + kpi('Sparen', fs, 'v-sv'), balk: geldbalk(delen, fi, { eur: true, rest: 'Vrij te besteden', tekort: 'boven je vaste inkomsten' }) });
   return `
-  <section class="card">
-    <div class="lbl">Vrij te besteden per maand</div>
-    <div class="big">${cnt(fi - fo - fs, 'v-res', { sign: true })}</div>
-    <div class="pills">
-      <span class="pill">Vast in <b>${eur(fi)}</b></span>
-      <span class="pill">Vast uit <b>${eur(fo)}</b></span>
-      ${rtr.length ? `<span class="pill">Sparen <b>${fs < -0.004 ? '−' : ''}${eur(Math.abs(fs))}</b></span>` : ''}
-    </div>
-    <div class="actions" style="grid-template-columns:1fr"><button class="btn pri" data-act="rec-new">${icon('plus', 'i s')} Vaste post toevoegen</button></div>
-  </section>
+  ${op}
+  <button class="btn sec full" data-act="rec-new">${icon('plus', 'i s')} Vaste post toevoegen</button>
   <section class="card tight">
-    <div class="card-h"><h3>Vaste inkomsten</h3><span class="lbl">${eur(fi)} p/m</span></div>
+    <div class="card-h"><h3>Inkomsten</h3><span class="lbl">${eur(fi)} p/m</span></div>
     ${rin.length ? `<div class="list">${rin.map(recRow).join('')}</div>` : '<div class="empty">Bijvoorbeeld studiefinanciering of zorgtoeslag.</div>'}
   </section>
   <section class="card tight">
-    <div class="card-h"><h3>Abonnementen en lasten</h3><span class="lbl">${eur(fo)} p/m</span></div>
+    <div class="card-h"><h3>Lasten</h3><span class="lbl">${eur(fo)} p/m</span></div>
     ${rout.length ? `<div class="list">${rout.map(recRow).join('')}</div>` : '<div class="empty">Bijvoorbeeld Spotify, telefoon of zorgverzekering.</div>'}
   </section>
   ${rtr.length ? `<section class="card tight">
-    <div class="card-h"><h3>Vaste overboekingen</h3><span class="lbl">${eur(Math.abs(fs))} p/m</span></div>
+    <div class="card-h"><h3>Overboekingen</h3><span class="lbl">${eur(Math.abs(fs))} p/m</span></div>
     <div class="list">${rtr.map(recRow).join('')}</div>
   </section>` : ''}
   <p class="note" style="text-align:center">Vaste posten komen automatisch op hun datum in je transacties.</p>`;
@@ -1009,28 +916,12 @@ function vLoon() {
   const py = V.ly !== 'alles' && yrs.includes(+V.ly - 1) ? +V.ly - 1 : null;
   const P = py ? S.loon.filter(w => jaarL(w) === py) : [], pWeeks = new Set(P.map(w => w.wk)).size, pn = P.reduce((s, w) => s + calcL(w).n, 0);
   return `
-  ${seg('ly', ['alles', ...yrs].map(y => [String(y), y === 'alles' ? 'Alles' : y]), String(V.ly), 'ly', 'full')}
-  <section class="card">
-    <div class="lbl">Netto loon${V.ly === 'alles' ? '' : ' ' + V.ly}</div>
-    <div class="big">${cnt(tn, 'l-net')}</div>
-    ${py && pWeeks && weeks ? `<div class="hero-tr">Per week ${trend(tn / weeks, pn / pWeeks, py)}</div>` : ''}
-    <div class="pills">
-      <span class="pill">Weken <b>${weeks}</b></span>
-      <span class="pill">Gem. per week <b>${eur(weeks ? tn / weeks : 0)}</b></span>
-    </div>
-    <div class="actions" style="grid-template-columns:1fr"><button class="btn pri" data-act="loon-add">${icon('plus', 'i s')} Loonstrook invullen</button></div>
-  </section>
-  <section class="card flow">
-    <div class="card-h"><h3>Details</h3><span class="lbl">netto per week</span></div>
-    <div class="grid">
-      <div><div class="v">${num(tu)}</div><div class="k">Gewerkte uren</div></div>
-      <div><div class="v">${cnt(tb, 'l-b')}</div><div class="k">Bruto</div></div>
-    </div>
+  ${opening({ nav: yrs.length > 1 ? seg('ly', ['alles', ...yrs].map(y => [String(y), y === 'alles' ? 'Alles' : y]), String(V.ly), 'ly', 'full') : '', label: 'Netto loon' + (V.ly === 'alles' ? '' : ' in ' + V.ly), n: tn, key: 'l-net', sign: false, zin: `${weeks} ${weeks === 1 ? 'week' : 'weken'} gewerkt`,
+    cijfers: kpi('Per week', weeks ? tn / weeks : 0, 'l-avg', { sub: py && pWeeks && weeks ? trend(tn / weeks, pn / pWeeks, py) : '' }) + `<div class="kpi"><span class="kpi-l">Uren</span><b class="kpi-v">${num(tu)}</b><small class="kpi-s">${weeks ? num(tu / weeks) + ' per week' : '&nbsp;'}</small></div>` + kpi('Bruto', tb, 'l-b', { sub: tb > 0 ? pctS(tl / tb) + ' ingehouden' : '' }),
+    balk: geldbalk([{ l: 'Nettoloon', v: tb - tl, ic: 'brief' }, { l: 'Loonheffing', v: tl, ic: 'more' }, { l: 'Reiskosten', v: tr, ic: 'car' }], tb + tr, { eur: true, cls: 'smal' }) })}
+  <button class="btn sec full" data-act="loon-add">${icon('plus', 'i s')} Loonstrook invullen</button>
+  <section class="card flow"><div class="dk-h"><h3>Netto per week</h3><span class="lbl">${eur(max)} hoogste</span></div>
     <div class="scroll"><div class="code wk">${bars.map(([wk, n]) => `<i class="p" title="Week ${wnr(wk)}: ${eur(n)}" style="height:${Math.max(n / max * 100, 6)}%"></i>`).join('')}</div></div>
-    <div class="grid">
-      <div><div class="v">${cnt(tl, 'l-lb')}</div><div class="k">Ingehouden</div>${tb > 0 ? `<div class="kt"><span class="tr-d bad">${pctS(tl / tb)}</span> van bruto</div>` : ''}</div>
-      <div><div class="v">${cnt(tr, 'l-rk')}</div><div class="k">Reiskosten</div>${weeks ? `<div class="kt">${eur(tr / weeks)} per week</div>` : ''}</div>
-    </div>
   </section>
   <section class="card tight">
     <div class="card-h"><h3>Weken</h3><span class="lbl">${weeks}</span></div>
@@ -1705,7 +1596,7 @@ document.addEventListener('drop', e => {
 let installEvt = null;
 window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; if (V.view === 'set') render(); });
 function vSettings() {
-  const ios = /iphone|ipad|ipod/i.test(navigator.userAgent), standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+  const ios = /iphone|ipad|ipod/i.test(navigator.userAgent), standalone = matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches || navigator.standalone;
   return `
   ${syncCard()}
   <section class="card">
@@ -1737,8 +1628,7 @@ function vSettings() {
     <p class="note">Een back-up is een bestand met al je gegevens. Importeren vervangt wat er nu in de app staat. Een loonweken-bestand vervangt alleen je loonweken.</p>
     <input type="file" id="sFile" accept="application/json,.json" hidden>
   </section>
-  <button class="btn ghost full" id="sReset">Alles wissen</button>
-  <div class="about"><img src="icons/icon.svg" alt="" width="40" height="40"><div><b>Centje</b><small>Je geld, per cent bijgehouden</small></div></div>`;
+  <button class="btn ghost full" id="sReset">Alles wissen</button>`;
 }
 
 function bindSettings() {
@@ -1965,7 +1855,7 @@ const Sync = {
       await this.init(); if (!this.fb) return;
       const { auth, A } = this.fb, p = new auth.GoogleAuthProvider();
       p.setCustomParameters({ prompt: 'select_account' });
-      const iosApp = /iphone|ipad|ipod/i.test(navigator.userAgent) && (matchMedia('(display-mode: standalone)').matches || navigator.standalone);
+      const iosApp = /iphone|ipad|ipod/i.test(navigator.userAgent) && (matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches || navigator.standalone);
       if (iosApp) return auth.signInWithRedirect(A, p);
       try { await auth.signInWithPopup(A, p); }
       catch (e) {
@@ -2511,4 +2401,10 @@ render();
 paintSync();
 Lock.init();
 Sync.start();
+/* Android: staat de geïnstalleerde app nog met een tijdbalk open, ga dan bij een tik naar volledig scherm.
+   Niet op het slot, in Instellingen of in een venster: daar is de tik nodig voor inloggen of een bestand kiezen. */
+if (/Android/.test(navigator.userAgent)) addEventListener('pointerup', () => {
+  if (!matchMedia('(display-mode: standalone)').matches || document.fullscreenElement || V.view === 'set' || !$('#lock').hidden || $('#sheet').classList.contains('open')) return;
+  document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }).catch(() => {});
+}, true);
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => { });

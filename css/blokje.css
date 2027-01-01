@@ -117,7 +117,7 @@ kbd{background:color-mix(in srgb,currentColor 16%,transparent);color:inherit}
 
 /* Telefoon: zwevende balk met de plusknop in het midden */
 @media (max-width:1099px){
-  .side{position:fixed;left:50%;translate:-50% 0;bottom:calc(env(safe-area-inset-bottom,0px) + 14px);width:min(448px,calc(100% - 28px));height:66px;border-radius:32px;background:var(--op);box-shadow:0 0 0 1px var(--ring),0 12px 30px -8px #0004;z-index:20}
+  .side{position:fixed;left:50%;translate:-50% 0;bottom:calc(var(--b) + 14px);width:min(448px,calc(100% - 28px));height:66px;border-radius:32px;background:var(--op);box-shadow:0 0 0 1px var(--ring),0 12px 30px -8px #0004;z-index:20}
   .side>:not(.navs){display:none}
   .navs{position:relative;height:100%;display:flex;align-items:center;justify-content:space-around}
   .navs button{width:52px;height:52px;display:grid;place-items:center;border-radius:20px;color:var(--muted);position:relative;z-index:1;transition:scale .34s var(--veer),color .18s}.navs button:active{scale:.86}
@@ -184,7 +184,7 @@ dialog.quick{width:min(620px,calc(100vw - 24px));margin:14vh auto auto;padding:0
 .cal-d,.cal-wn{border-radius:12px}.cal-d.on{background:var(--ink);color:var(--on-ink)}.cal-d.inwk{background:var(--surface);color:var(--text)}
 .cal-wn.on{background:var(--ink);color:var(--on-ink)}.cal-wn + .cal-d.inwk{border-radius:12px 0 0 12px}.cal-d.inwk:nth-child(8n){border-radius:0 12px 12px 0}
 #toast{background:var(--ink);color:var(--on-ink);border-radius:15px}
-.sync-user img{border-radius:13px}.about img{border-radius:0}.lk-logo{border-radius:0;box-shadow:none}
+.sync-user img{border-radius:13px}.lk-logo{border-radius:0;box-shadow:none}
 .lk-disc.lime{background:var(--ink)}
 
 /* ---------- Telefoon: alles past naast elkaar ---------- */
@@ -207,7 +207,7 @@ dialog.quick{width:min(620px,calc(100vw - 24px));margin:14vh auto auto;padding:0
 .fi-rr-menu-dots{stroke-width:2.6!important}
 .tr-d .fi{width:11px;height:11px;stroke-width:2.6}
 .keys .fi{font-size:22px}.nv .fi{width:18px;height:18px}
-:root[data-theme="dark"] :is(.lk-logo,.about img){filter:invert(1)}
+:root[data-theme="dark"] .lk-logo{filter:invert(1)}
 
 /* ---------- Kaarten: overal dezelfde marges, hoeken en koppen ---------- */
 .card,.kpi{border-radius:26px}
@@ -257,7 +257,7 @@ dialog.quick{width:min(620px,calc(100vw - 24px));margin:14vh auto auto;padding:0
 @media (min-width:1600px){.app{padding-left:318px;padding-right:58px}.desk,.kpis,.dcols,.dcol,.dgrid2,.dgrid3,.hcards{gap:16px}.kpi-v{font-size:34px}}
 
 @media (max-width:1099px){
-  .app{padding-top:calc(env(safe-area-inset-top,0px) + 12px)}
+  .app{padding-top:calc(var(--t) + 12px)}
   .top{margin-bottom:12px}.ttl{font-size:28px}
   .card{padding:20px 18px;margin-bottom:10px}.card.tight{padding:18px 18px 6px}
   .card:has(> .big){padding:20px 20px;border-radius:28px}.card:has(> .big) .big{font-size:50px;margin:20px 0 2px}
@@ -392,7 +392,7 @@ body{font-size:14px;line-height:1.4}
 @media (min-width:1100px) and (max-width:1320px){.kpi-v,.acc-tot b{font-size:23px}.ttl,.ttl-sub{font-size:27px}}
 
 @media (max-width:1099px){
-  .app{padding-left:18px;padding-right:18px;padding-top:calc(env(safe-area-inset-top,0px) + 18px)}
+  .app{padding-left:18px;padding-right:18px;padding-top:calc(var(--t) + 18px)}
   .top{align-items:flex-start;margin-bottom:14px}.ttl{font-size:27px}.ttl-sub{font-size:18px;letter-spacing:-.02em;margin-top:3px}
   .circle.top-btn{width:38px;height:38px;border-radius:12px;background:none;color:var(--ink2)}
   .navs .fi{width:25px;height:25px}.navs .tab-plus .fi{width:24px;height:24px}
@@ -419,11 +419,11 @@ html .card:has(> .big) .seg:not(#_) button:not(.on){color:light-dark(#b9bbc0,#5b
 }
 @media (max-width:1099px){html .seg:not(#_) button{height:34px}}
 /* Laatste afwijkende maten */
-.nu-t b{font-size:13.5px}.nu-t small,.dc-line span,.dc-x span,.cols span,.amount-sub,.about small,.code-x,.axis{font-size:12.5px}
+.nu-t b{font-size:13.5px}.nu-t small,.dc-line span,.dc-x span,.cols span,.amount-sub,.code-x,.axis{font-size:12.5px}
 .pill b,.card:has(> .big) .pill b{font-size:15px;font-weight:600}.pill{font-size:12.5px}
 .big,.card:has(> .big) .big,.sheet .big{font-size:30px;line-height:1.2}.amt-in input,.amt-in .cur,.amt-in .sign{font-size:30px}
 .tb-btn kbd{display:none}.cbar-h em,.cbar-h .mut{font-size:14px}.acc-tot .ph{font-size:14px;letter-spacing:0}
-@media (min-width:1100px){body[data-view="set"] #view .actions{display:flex;gap:8px}body[data-view="set"] #view .about{justify-content:flex-start;padding-left:20px}}
+@media (min-width:1100px){body[data-view="set"] #view .actions{display:flex;gap:8px}}
 html .card:has(> .big) .big:not(#_),html .sheet .big:not(#_){font-size:30px}.legend{font-weight:400}
 @media (max-width:1099px){html .actions.acc-acts .btn:not(.icon){font-size:13.5px;height:46px;border-radius:18px}.actions.acc-acts .btn .fi{display:none}}
 

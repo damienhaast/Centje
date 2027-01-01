@@ -31,7 +31,7 @@ b,strong{font-weight:500}
   img{-webkit-user-drag:none}
 }
 button{font:inherit;color:inherit;cursor:pointer;background:none;border:0;padding:0}
-.app{max-width:480px;margin:0 auto;padding:calc(env(safe-area-inset-top) + 16px) 16px calc(env(safe-area-inset-bottom) + 120px)}
+.app{max-width:480px;margin:0 auto;padding:calc(var(--t) + 16px) 16px calc(var(--b) + 120px)}
 /* Iconen (Flaticon UIcons): lettertype-iconen, dus grootte via font-size */
 .fi.i{display:inline-flex;align-items:center;justify-content:center;width:1em;height:1em;font-size:17px;line-height:1;flex:none}
 .fi.i::before{line-height:1;display:block}
@@ -228,7 +228,7 @@ button{font:inherit;color:inherit;cursor:pointer;background:none;border:0;paddin
 .chip .fi{font-size:14px}
 
 /* ---------- Navigatie: zwarte pil met labels ---------- */
-.nav{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 14px);width:min(448px,calc(100% - 24px));
+.nav{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--b) + 14px);width:min(448px,calc(100% - 24px));
   height:74px;display:flex;align-items:center;justify-content:space-around;border-radius:32px;background:#111112;z-index:20;box-shadow:0 16px 40px rgba(0,0,0,.25);padding:0 8px}
 .nav button{flex:1;height:60px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;border-radius:25px;color:#7d7d82}
 .nav button span{font-size:.68rem}
@@ -240,7 +240,7 @@ button{font:inherit;color:inherit;cursor:pointer;background:none;border:0;paddin
 .scrim{position:absolute;inset:0;background:var(--scrim);opacity:0;transition:opacity .25s}
 #sheet.open .scrim{opacity:1}
 .sheet{position:absolute;left:50%;bottom:0;width:min(480px,100%);max-height:94vh;overflow:auto;transform:translate(-50%,104%);
-  transition:transform .34s cubic-bezier(.2,.85,.25,1);background:var(--bg);border-radius:32px 32px 0 0;padding:12px 16px calc(env(safe-area-inset-bottom) + 24px)}
+  transition:transform .34s cubic-bezier(.2,.85,.25,1);background:var(--bg);border-radius:32px 32px 0 0;padding:12px 16px calc(var(--b) + 24px)}
 #sheet.open .sheet{transform:translate(-50%,0)}
 .grab{width:36px;height:4px;border-radius:4px;background:var(--line-2);margin:0 auto 16px}
 .sheet-h{display:flex;align-items:center;gap:12px;margin-bottom:22px}
@@ -275,10 +275,6 @@ button{font:inherit;color:inherit;cursor:pointer;background:none;border:0;paddin
 .card .fields{background:var(--surface)!important}
 
 /* ---------- Over de app ---------- */
-.about{display:flex;align-items:center;justify-content:center;gap:12px;margin:28px 0 8px;color:var(--muted)}
-.about img{border-radius:12px}
-.about b{display:block;color:var(--text);font-weight:500}
-.about small{font-size:.76rem}
 
 /* ---------- Kalender ---------- */
 .datebtn{white-space:nowrap}
@@ -318,7 +314,7 @@ button{font:inherit;color:inherit;cursor:pointer;background:none;border:0;paddin
 .dlg-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .dlg-actions .btn{height:48px}
 .btn.danger-pri{background:#e5484d;color:#fff}
-#toast{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 16px);transform:translate(-50%,-12px);opacity:0;z-index:60;
+#toast{position:fixed;left:50%;top:calc(var(--t) + 16px);transform:translate(-50%,-12px);opacity:0;z-index:60;
   background:var(--ink);color:var(--lime);padding:10px 18px;border-radius:999px;font-size:.86rem;font-weight:500;transition:.25s;pointer-events:none}
 #toast.show{opacity:1;transform:translate(-50%,0)}
 .shake{animation:shake .35s}
@@ -444,7 +440,6 @@ html.lenis,html.lenis body{height:auto}
 @media (max-width:360px){.card:has(> .big) .big{font-size:3.3rem}}
 .card:has(> .big) .pills{margin-top:26px}
 .card:has(> .big) .pill{padding:14px 16px}
-.about .credit{display:block;font-size:.7rem;margin-top:2px}.about .credit a{color:inherit}
 
 /* ---------- Rekeningen en overboekingen ---------- */
 .card:has(> .big) .btn.sec{background:rgba(255,255,255,.08)}
@@ -917,7 +912,7 @@ tr.m-in,.dc-b.m-in{animation-name:softFade}
 html.locked .app,html.locked #nav,html.locked #sheet,html.locked .menu{visibility:hidden}
 html.locked body{overflow:hidden}
 #lock{position:fixed;inset:0;z-index:58;display:grid;place-items:center;padding:24px;background:var(--bg);
-  padding-top:calc(env(safe-area-inset-top) + 24px);padding-bottom:calc(env(safe-area-inset-bottom) + 24px)}
+  padding-top:calc(var(--t) + 24px);padding-bottom:calc(var(--b) + 24px)}
 #lock[hidden]{display:none}
 .lk-box{width:min(340px,100%);text-align:center}
 .lk-logo{border-radius:18px;margin:0 auto 20px;display:block;box-shadow:0 10px 30px rgba(0,0,0,.12)}

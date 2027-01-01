@@ -89,7 +89,7 @@ function budgetCard(inP) {
       return `<button class="cbar" data-act="cat" data-v="${b.id}"><span class="cbar-i">${icon(ic, 'i s')}</span>
         <span class="cbar-m"><span class="cbar-h"><span class="tn">${esc(name)}</span><b>${eur(b.v)} <em>van ${eur(b.amt)}</em></b></span>
           <span class="cbar-t"><i class="${over ? 'over' : ''}" style="width:${Math.min(100, b.v / b.amt * 100)}%"></i></span>
-          <small class="${over ? 'over' : ''}">${over ? `${eur(b.v - b.amt)} te veel` : `nog ${eur(b.amt - b.v)}`}</small></span></button>`; }).join('')}</div>`
+          <small class="${over ? 'over' : ''}">${over ? `${eur(b.v - b.amt)} boven budget` : `nog ${eur(b.amt - b.v)}`}</small></span></button>`; }).join('')}</div>`
       : '<div class="empty">Stel per categorie in wat je per maand wilt uitgeven.</div>'}</section>`;
 }
 function budgetSheet() {
