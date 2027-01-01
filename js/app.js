@@ -353,20 +353,10 @@ function render() {
    Eén keer opgebouwd en daarna nooit vervangen: alleen de titel rolt naar een nieuw woord
    en de knop rechtsboven wisselt van icoon (instellingen ⇄ sluiten). */
 function buildTop() {
-  $('#top').innerHTML = `<div class="ttl-wrap"><h1 class="ttl" id="ttl"><span class="ttl-dot" aria-hidden="true"></span><span class="ttl-t" id="ttlT"></span></h1>
-      <span class="ttl-sub" id="ttlSub"></span></div>
+  $('#top').innerHTML = `<div class="ttl-wrap"><h1 class="ttl" id="ttl"><span class="ttl-dot" aria-hidden="true"></span><span class="ttl-t" id="ttlT"></span></h1></div>
     <div class="top-x" id="topX"></div>
     <button class="circle top-btn" id="topBtn" data-act="top-btn" aria-label="Instellingen">
       <span class="ib ib-set">${icon('sliders')}</span><span class="ib ib-x">${icon('x')}</span></button>`;
-}
-/* De grijze tweede regel, zoals in Blokje: iets over het scherm zelf */
-function subTitel() {
-  const n = (k, een, meer) => k ? `${k} ${k === 1 ? een : meer}` : '';
-  if (V.view === 'home') return inzicht();
-  if (V.view === 'tx') { const [y, m] = V.month.split('-').map(Number); const c = allTx(ymd(new Date(y, m, 0))).filter(x => x.date.startsWith(V.month)).length; return `${c || 'Nog geen'} ${c === 1 ? 'transactie' : 'transacties'} in ${MAAND_VOL[m - 1]}`; }
-  if (V.view === 'vast') return n(S.rec.length, 'vaste post', 'vaste posten');
-  if (V.view === 'loon') return n(S.loon.length, 'week', 'weken');
-  return '';
 }
 function paintTop() {
   const isSet = V.view === 'set';
@@ -374,9 +364,8 @@ function paintTop() {
   const b = $('#topBtn');
   b.classList.toggle('is-x', isSet);
   b.setAttribute('aria-label', isSet ? 'Instellingen sluiten' : 'Instellingen');
-  // Desktop: datum onder de titel en de bediening van het scherm rechts in de topbalk
+  // Desktop: de bediening van het scherm rechts in de topbalk
   const desk = isDesk();
-  $('#ttlSub').textContent = subTitel();
   // Bijwerken in plaats van opnieuw opbouwen: wat gelijk blijft, beweegt ook niet
   morph($('#topX'), desk ? deskTop() : '');
 }

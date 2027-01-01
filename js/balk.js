@@ -37,18 +37,6 @@ const loopt = p => p.from <= today() && p.to > today();
 const pNaam = p => V.period === 'jaar' ? String(p.y) : MAAND_VOL[p.m - 1];
 function restDagen(p) { const d = Math.round((parseD(p.to) - parseD(today())) / 864e5); return V.period === 'jaar' ? `nog ${d} dagen in ${p.y}` : `nog ${d} ${d === 1 ? 'dag' : 'dagen'} in ${MAAND_VOL[p.m - 1]}`; }
 
-/* De grijze regel onder de begroeting: één ding dat je wilt weten */
-function inzicht() {
-  const p = period(), t = today(), l = allTx(p.to).filter(x => x.date >= p.from), wat = pNaam(p);
-  if (loopt(p) && V.period === 'maand') {
-    const vast = l.filter(x => x.src === 'rec' && x.type === 'out' && x.date > t).reduce((s, x) => s + x.amount, 0);
-    if (vast > 0) return '';
-    if (l.some(x => x.src === 'rec' && x.type === 'out')) return `Alle vaste lasten van ${wat} zijn voldaan`;
-  }
-  const c = catList(l, 'out')[0];
-  return c ? `Grootste post: ${catInfo(c[0])[0].toLowerCase()}` : `Geen uitgaven in ${wat}`;
-}
-
 /* Twee lijnen: inkomsten en uitgaven, elk opgeteld door de maand heen */
 function verloop(p, inP) {
   const n = new Date(p.y, p.m, 0).getDate(), tot = loopt(p) ? +today().slice(8) : p.from > today() ? 1 : n;
