@@ -1,6 +1,6 @@
 'use strict';
 // Online: altijd de nieuwste versie ophalen. Offline: de bewaarde versie tonen.
-const CACHE = 'centje-v64';
+const CACHE = 'centje-v65';
 const SHELL = ['./', './css/app.css', './css/blokje.css', './js/lenis.min.js', './js/iconen.js', './js/zijbalk.js', './js/plannen.js', './js/kaarten.js', './js/app.js', './fonts/geist-latin-wght-normal.woff2', './fonts/geist-latin-ext-wght-normal.woff2', './fonts/geist-extra-wght-normal.woff2', './manifest.webmanifest', './icons/icon-180.png', './icons/icon-192.png', './icons/icon-512.png', './icons/icon.svg'];
 // Verkeer van Firebase (inloggen en database) nooit via de cache laten lopen
 const SKIP = /(^|\.)(googleapis\.com|firebaseapp\.com|google\.com|googleusercontent\.com)$/;

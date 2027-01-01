@@ -335,7 +335,6 @@ function render() {
   lastView = V.view;
   if (V.view === 'set') bindSettings();
   if (isDesk()) { bindDesk(); bindHomeEdit(); } else if (V.view === 'tx') bindTxSearch();
-  paintSide();
   document.querySelectorAll('#nav [data-nav]').forEach(b => b.classList.toggle('on', b.dataset.nav === V.view));
   try { localStorage.setItem('geld-ui', JSON.stringify({ view: V.view, ly: V.ly, period: V.period })); } catch (e) { }
   document.querySelectorAll('.scroll').forEach(sc => sc.scrollLeft = sc.scrollWidth);
@@ -878,7 +877,7 @@ function accCard(p, cls = '') {
 /* Oogje: alleen de klasse "hid" wisselt; de CSS laat bedragen en puntjes rij voor rij in elkaar overvloeien */
 function toggleHide() {
   V.hide = !V.hide;
-  document.querySelectorAll('.card.acc, #sideA .acc').forEach(c => c.classList.toggle('hid', V.hide));
+  document.querySelectorAll('.card.acc').forEach(c => c.classList.toggle('hid', V.hide));
   document.querySelectorAll('.acc-eye').forEach(b => b.setAttribute('aria-pressed', V.hide));
 }
 /* Bedrag dat met het oogje verborgen kan worden: echt bedrag en puntjes liggen op dezelfde plek,
@@ -1785,7 +1784,9 @@ const mq = matchMedia('(prefers-color-scheme: dark)');
 function applyTheme() {
   const dark = THEME === 'dark' || (THEME === 'auto' && mq.matches);
   document.documentElement.dataset.theme = dark ? 'dark' : 'light';
-  $('#metaTheme').setAttribute('content', dark ? '#1d1e21' : '#ffffff');
+  // Zelfde kleuren als Blokje: op de computer de rand, op de telefoon het vlak
+  const [pc, tel] = document.querySelectorAll('meta[name="theme-color"]');
+  pc.content = dark ? '#0d0e0f' : '#dfe1e4'; tel.content = dark ? '#1d1e21' : '#ffffff';
 }
 mq.addEventListener?.('change', () => render());
 
@@ -2128,7 +2129,6 @@ function act(a, el) {
     case 'acc': return accSheet(el.dataset.v);
     case 'acc-eye': return toggleHide();
     case 'quick': return quickSearch();
-    case 'fold': return foldSide(el.dataset.v);
     case 'ct': if (V.ct === el.dataset.v) return; V.ct = el.dataset.v; return render();
     case 'cat-new': return catEditSheet();
     case 'cat-edit': return catEditSheet(catById(el.dataset.v));
