@@ -508,8 +508,8 @@ function vHome() {
   });
   const aantal = `${done.length} ${done.length === 1 ? 'transactie' : 'transacties'}${plan ? `, ${plan} gepland` : ''}`;
   const flow = () => {
-    if (V.period === 'maand') return `<section class="card flow"><div class="dk-h"><div><h3>Uitgavenverloop</h3><small>${aantal}</small></div>
-      <div class="legend ln-l"><span class="nu">${naam}</span>${vorig.length ? `<span class="oud">${pl}</span>` : ''}</div></div>${verloop(p, inP, vorig)}</section>`;
+    if (V.period === 'maand') return `<section class="card flow"><div class="dk-h"><div><h3>Verloop</h3><small>${aantal}</small></div>
+      <div class="legend ln-l"><span class="in">Inkomsten</span><span class="uit">Uitgaven</span>${plan ? '<span class="straks">Gepland</span>' : ''}</div></div>${verloop(p, inP)}</section>`;
     const leg = '<div class="legend"><span>Inkomsten</span><span class="o">Uitgaven</span></div>';
     const yAll = allTx(`${p.y}-12-31`), bars = MAAND.map((l, i) => { const k = `${p.y}-${pad(i + 1)}`, [a, b] = sums(yAll.filter(x => x.date.startsWith(k)));
       return { a, b, cur: k === t.slice(0, 7), fut: k > t.slice(0, 7), xl: l, tip: `${l} ${p.y}|Inkomsten ${eur(a)}|Uitgaven ${eur(b)}|Resultaat ${eur(a - b)}`, act: 'pick-month', v: k }; });
@@ -2281,9 +2281,10 @@ paintSync();
 Lock.init();
 Sync.start();
 /* Android: staat de geïnstalleerde app nog met een tijdbalk open, ga dan bij een tik naar volledig scherm.
-   Niet op het slot, in Instellingen of in een venster: daar is de tik nodig voor inloggen of een bestand kiezen. */
-if (/Android/.test(navigator.userAgent)) addEventListener('pointerup', () => {
-  if (!matchMedia('(display-mode: standalone)').matches || document.fullscreenElement || V.view === 'set' || !$('#lock').hidden || $('#sheet').classList.contains('open')) return;
+   Ook op het slotscherm, behalve op de knop voor de vingerafdruk. Niet in Instellingen of in een venster:
+   daar is de tik nodig voor inloggen of een bestand kiezen. */
+if (/Android/.test(navigator.userAgent)) addEventListener('pointerup', e => {
+  if (!matchMedia('(display-mode: standalone)').matches || document.fullscreenElement || V.view === 'set' || e.target.closest?.('#lkBio') || $('#sheet').classList.contains('open')) return;
   document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }).catch(() => {});
 }, true);
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => { });

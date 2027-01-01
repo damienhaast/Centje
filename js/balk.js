@@ -2,7 +2,7 @@
 /* =========================================================
    Centje — de eigen onderdelen van het ontwerp
    geldbalk: je geld als één balk, een blokje per categorie. Wat overblijft is gearceerd.
-   verloop:  wat je tot elke dag hebt uitgegeven, met de maand ervoor als stippellijn.
+   verloop:  inkomsten en uitgaven opgeteld door de maand heen, wat nog gepland staat als stippellijn.
    ========================================================= */
 const MAAND_VOL = ['januari', 'februari', 'maart', 'april', 'mei', 'juni', 'juli', 'augustus', 'september', 'oktober', 'november', 'december'];
 const eur0 = n => '€ ' + Math.round(Math.abs(n)).toLocaleString('nl-NL');
@@ -42,27 +42,30 @@ function inzicht() {
   const p = period(), t = today(), l = allTx(p.to).filter(x => x.date >= p.from), wat = pNaam(p);
   if (loopt(p) && V.period === 'maand') {
     const vast = l.filter(x => x.src === 'rec' && x.type === 'out' && x.date > t).reduce((s, x) => s + x.amount, 0);
-    if (vast > 0) return `Nog ${eur0(vast)} aan vaste lasten deze maand`;
+    if (vast > 0) return '';
     if (l.some(x => x.src === 'rec' && x.type === 'out')) return `Alle vaste lasten van ${wat} zijn voldaan`;
   }
   const c = catList(l, 'out')[0];
   return c ? `Grootste post: ${catInfo(c[0])[0].toLowerCase()}` : `Geen uitgaven in ${wat}`;
 }
 
-/* Lijn: uitgaven opgeteld door de maand heen */
-function verloop(p, inP, vorig) {
-  const t = today(), n = new Date(p.y, p.m, 0).getDate(), pv = new Date(p.y, p.m - 2, 1), pn = new Date(p.y, p.m - 1, 0).getDate();
-  const tel = (l, dagen) => { const a = Array(dagen).fill(0); l.forEach(x => { if (x.type === 'out') a[+x.date.slice(8) - 1] += x.amount; }); let s = 0; return a.map(v => s += v); };
-  const nu = tel(inP, n), oud = tel(vorig, pn), heeft = oud[pn - 1] > 0, tot = loopt(p) ? +t.slice(8) : n;
-  const max = niceMax(Math.max(nu[n - 1], oud[pn - 1])), X = d => (d - 1) / (n - 1) * 100, Y = v => 100 - v / max * 100;
-  const pad_ = (a, eind) => a.slice(0, eind).map((v, i) => `${i ? 'L' : 'M'}${Math.min(100, X(i + 1)).toFixed(2)} ${Y(v).toFixed(2)}`).join('');
-  const lijn = pad_(nu, tot), stip = loopt(p) ? 'M' + pad_(nu, n).split(/[ML]/).slice(tot).join('L') : '';
+/* Twee lijnen: inkomsten en uitgaven, elk opgeteld door de maand heen */
+function verloop(p, inP) {
+  const n = new Date(p.y, p.m, 0).getDate(), tot = loopt(p) ? +today().slice(8) : p.from > today() ? 1 : n;
+  const tel = type => { const a = Array(n).fill(0); inP.forEach(x => { if (x.type === type) a[+x.date.slice(8) - 1] += x.amount; }); let s = 0; return a.map(v => s += v); };
+  const inn = tel('in'), uit = tel('out'), max = niceMax(Math.max(inn[n - 1], uit[n - 1]));
+  const X = d => (d - 1) / (n - 1) * 100, Y = v => 100 - v / max * 100;
+  const pad_ = (a, van, tm) => 'M' + a.slice(van - 1, tm).map((v, i) => `${X(van + i).toFixed(2)} ${Y(v).toFixed(2)}`).join('L');
+  const vlak = (a, c) => `<linearGradient id="vl-${c}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="${c}"/><stop offset="1" class="${c}" stop-opacity="0"/></linearGradient><path style="fill:url(#vl-${c})" d="${pad_(a, 1, n)}L100 100L0 100Z"/>`;
+  const lijn = (a, c) => `${tot < n ? `<path class="${c} straks" d="${pad_(a, tot, n)}"/>` : ''}${tot > 1 ? `<path class="${c}" d="${pad_(a, 1, tot)}"/>` : ''}`;
+  const punt = (a, c) => `<i class="ln-p ${c}" style="left:${X(tot).toFixed(2)}%;top:${Y(a[tot - 1]).toFixed(2)}%"></i>`;
+  const dag = i => { const r = inn[i] - uit[i], kop = `${i + 1} ${MAAND[p.m - 1]}${i + 1 > tot ? ', verwacht' : ''}`, w = [`Inkomsten ${eur(inn[i])}`, `Uitgaven ${eur(uit[i])}`, `Resultaat ${r < -0.004 ? '−' : ''}${eur(Math.abs(r))}`];
+    return `<button type="button" tabindex="-1" class="dc-b" data-tip="${[kop, ...w].join('|')}" aria-label="${kop}: ${w.join(', ')}"></button>`; };
   return `<div class="lijn dchart">
     <div class="ln-y">${[1, .5, 0].map(f => `<span>${axisEur(max * f)}</span>`).join('')}</div>
-    <div class="ln-v"><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-        <path class="vl" d="${lijn}L${X(tot).toFixed(2)} 100L0 100Z"/>${heeft ? `<path class="oud" d="${pad_(oud, Math.min(pn, n))}"/>` : ''}${stip ? `<path class="straks" d="${stip}"/>` : ''}<path class="nu" d="${lijn}"/></svg>
-      <i class="ln-p" style="left:${X(tot).toFixed(2)}%;top:${Y(nu[tot - 1]).toFixed(2)}%"></i>
-      <div class="ln-d">${nu.map((v, i) => `<button type="button" tabindex="-1" class="dc-b" data-tip="${i + 1} ${MAAND[p.m - 1]}|${i + 1 > tot ? 'Verwacht' : 'Uitgegeven'} ${eur(v)}|Op deze dag ${eur(v - (nu[i - 1] || 0))}${heeft ? `|In ${MAAND_VOL[pv.getMonth()]} ${eur(oud[Math.min(i, pn - 1)])}` : ''}" aria-label="${i + 1} ${MAAND_VOL[p.m - 1]}: ${eur(v)}"></button>`).join('')}</div></div>
+    <div class="ln-v"><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${vlak(inn, 'in')}${vlak(uit, 'uit')}${lijn(inn, 'in')}${lijn(uit, 'uit')}</svg>
+      ${punt(inn, 'in')}${punt(uit, 'uit')}
+      <div class="ln-d">${inn.map((_, i) => dag(i)).join('')}</div></div>
     <div class="ln-x">${[1, 8, 15, 22, n].map(d => `<span style="left:${X(d).toFixed(2)}%">${d}</span>`).join('')}</div>
     <div class="dc-tip" role="tooltip"></div></div>`;
 }
