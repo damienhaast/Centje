@@ -323,7 +323,7 @@ button{font:inherit;color:inherit;cursor:pointer;background:none;border:0;paddin
 
 /* ---------- Beweging ----------
    Eén ritme voor de hele app: --ease voor binnenkomen, --spring voor iets dat "klikt".
-   Instap: elementen schuiven trapsgewijs omhoog; onder de vouw pas bij scrollen (.rv → .in). */
+   De maten en tijden die echt gelden staan onderaan ontwerp.css. */
 :root{--ease-out:cubic-bezier(.16,1,.3,1)}
 html.lenis,html.lenis body{height:auto}
 
@@ -336,10 +336,8 @@ html.lenis,html.lenis body{height:auto}
 #view.enter .tile:nth-child(1){animation-delay:.26s}#view.enter .tile:nth-child(n+5){animation-delay:.42s}
 #view.enter .list > .row{animation:slide .5s var(--ease-out) both}
 #view.enter .list > .row:nth-child(2){animation-delay:.05s}#view.enter .list > .row:nth-child(3){animation-delay:.1s}#view.enter .list > .row:nth-child(n+4){animation-delay:.14s}
-/* Paginaovergang: de oude pagina leeft even door in .page-out terwijl de nieuwe binnenkomt */
 .app{position:relative;overflow-x:clip}
 #view{position:relative;touch-action:pan-y}
-.page-out{position:absolute;z-index:0;pointer-events:none;clip-path:inset(0 -60px -200vh -60px)}
 
 /* Titel-rol: letters van het oude woord schuiven omhoog weg, die van het nieuwe komen
    er een voor een van onderen achteraan */
@@ -354,10 +352,6 @@ html.lenis,html.lenis body{height:auto}
 @keyframes pop{from{opacity:0;transform:translateY(14px) scale(.96)}to{opacity:1;transform:none}}
 @keyframes slide{from{opacity:0;transform:translateX(-10px)}to{opacity:1;transform:none}}
 
-/* Scroll-reveal (onder de vouw) */
-.rv{opacity:0;transform:translateY(26px) scale(.98);transition:opacity .7s var(--ease-out) var(--rd,0s),transform .8s var(--ease-out) var(--rd,0s)}
-.rv.in{opacity:1;transform:none}
-#view.enter .rv{animation:none}
 
 /* Grafieken groeien vanaf de onderkant, staaf na staaf */
 .code i,.cols i{transform-origin:bottom;animation:grow .8s var(--ease-out) both}
@@ -394,7 +388,7 @@ html.lenis,html.lenis body{height:auto}
 .keys button{transition:background .15s,transform .2s var(--spring)}
 .keys button:active{transform:scale(.9)}
 
-@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}.rv{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 
 /* ---------- Afwerking ---------- */
 .field button.val{flex:1;min-width:0;display:flex;justify-content:flex-end;align-items:center;gap:6px;height:54px;font-size:.92rem;text-align:right;color:var(--text)}
@@ -747,7 +741,6 @@ html.lenis,html.lenis body{height:auto}
   #view.enter .dcol > :nth-child(2),#view.enter .dgrid3 > :nth-child(2){animation-delay:.2s}
   #view.enter .dcol > :nth-child(n+3),#view.enter .dgrid3 > :nth-child(n+3){animation-delay:.26s}
   #view.enter .list > .row{animation:none}
-  .desk .rv{opacity:1;transform:none}
   @keyframes deskIn{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
 
   /* Sheets als venster in het midden */
@@ -948,12 +941,6 @@ html.locked body{overflow:hidden}
 .lk-box > :nth-child(4){animation-delay:.22s}.lk-box > :nth-child(5){animation-delay:.27s}
 .lk-box > :nth-child(n+6){animation-delay:.32s}
 @keyframes lkLogo{from{opacity:0;transform:scale(.6) rotate(-8deg)}to{opacity:1;transform:none}}
-/* Ontgrendelen: lime cirkel vanuit het logo, daarna gaat de app als cirkel open */
-.lk-disc{position:fixed;z-index:1;border-radius:50%;pointer-events:none;will-change:transform}
-.lk-disc.lime{background:var(--lime)}
-.lk-disc.lk-shade{background:transparent;box-shadow:0 0 70px 18px rgba(0,0,0,.22),0 0 18px 2px rgba(0,0,0,.12)}
-/* Tijdens de intro ligt de app boven de cirkels en heeft hij een eigen achtergrond */
-.app.intro-app{z-index:2;background:var(--bg);min-height:100vh}
 .field small.wk-d{display:block;font-size:.72rem;color:var(--faint);margin-top:2px}
 .drop{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-height:180px;border:2px dashed var(--line-2);border-radius:24px;background:var(--panel);cursor:pointer;text-align:center;padding:20px;transition:border-color .2s,background .2s}
 .drop .i{font-size:1.6rem;color:var(--muted);margin-bottom:6px}

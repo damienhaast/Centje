@@ -103,7 +103,7 @@ function money(n, { sign = false } = {}) {
   return `${pre ? `<span class="sign">${pre}</span>` : ''}<span class="cur">€</span>${w}<span class="dec">,${d}</span>`;
 }
 
-/* Tellende bedragen: lopen op/af van de vorige waarde naar de nieuwe */
+/* Bedragen lopen kort van de vorige waarde naar de nieuwe; de eerste keer staan ze er meteen */
 const PREV = new Map();
 function cnt(n, key, o = {}) {
   return `<span class="count" data-k="${key}" data-v="${n}" data-s="${o.sign ? 1 : 0}" data-small="${o.small ? 1 : 0}">${o.small ? eur(n) : money(n, o)}</span>`;
@@ -112,13 +112,12 @@ const ease = t => 1 - Math.pow(1 - t, 3);
 function animateCounts(root = document) {
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   root.querySelectorAll('.count').forEach(el => {
-    const to = +el.dataset.v, key = el.dataset.k, from = PREV.has(key) ? PREV.get(key) : 0;
+    const to = +el.dataset.v, key = el.dataset.k, from = PREV.has(key) ? PREV.get(key) : to;
     PREV.set(key, to);
     if (reduce || Math.abs(to - from) < 0.005) return;
     const fmt = v => el.dataset.small === '1' ? eur(v) : money(v, { sign: el.dataset.s === '1' });
-    const dur = Math.min(750, 350 + Math.log10(Math.abs(to - from) + 1) * 110), t0 = performance.now();
-    el.classList.add(to > from ? 'up' : 'down');
-    const step = now => { const k = Math.min(1, (now - t0) / dur); el.innerHTML = fmt(from + (to - from) * ease(k)); if (k < 1) requestAnimationFrame(step); else { el.innerHTML = fmt(to); el.classList.remove('up', 'down'); } };
+    const dur = 320, t0 = performance.now();
+    const step = now => { const k = Math.min(1, (now - t0) / dur); el.innerHTML = fmt(from + (to - from) * ease(k)); if (k < 1) requestAnimationFrame(step); else el.innerHTML = fmt(to); };
     el.innerHTML = fmt(from); requestAnimationFrame(step);
   });
 }
@@ -295,9 +294,9 @@ function patchKids(cur, next) {
   });
   for (let k = a.length - 1; k >= i; k--) a[k].remove();
 }
-const KEEP_CLS = ['rv', 'in', 'm-in'];   // door scroll-reveal en infaden gezet, niet door de HTML
+const KEEP_CLS = ['m-in'];   // door het infaden gezet, niet door de HTML
 function patchAttrs(a, b) {
-  const keep = KEEP_CLS.filter(c => a.classList.contains(c) && (c !== 'in' || a.classList.contains('rv'))), styleWas = a.getAttribute('style');
+  const keep = KEEP_CLS.filter(c => a.classList.contains(c)), styleWas = a.getAttribute('style');
   for (const { name } of [...a.attributes]) if (!b.hasAttribute(name)) a.removeAttribute(name);
   for (const { name, value } of [...b.attributes]) if (a.getAttribute(name) !== value) a.setAttribute(name, value);
   if (keep.length) a.classList.add(...keep);
@@ -345,7 +344,6 @@ function render() {
   if (firstPaint) { void view.offsetWidth; view.classList.add('enter'); }
   firstPaint = false;
   animateCounts(view);
-  if (entering) reveal(view);
   entering = false;
   moveNavPill();
   document.body.dataset.view = V.view;
@@ -382,72 +380,30 @@ function paintTop() {
   // Bijwerken in plaats van opnieuw opbouwen: wat gelijk blijft, beweegt ook niet
   morph($('#topX'), desk ? deskTop() : '');
 }
-/* replay = de letters opnieuw laten binnenkomen (intro na ontgrendelen), ook als de titel gelijk blijft */
-function setTitle(text, replay = false) {
+/* De titel wisselt als één geheel: het oude woord vervaagt, het nieuwe verschijnt */
+function setTitle(text) {
   const box = $('#ttlT'), cur = box.querySelector('.w:not(.out)');
-  if (cur && cur.dataset.t === text && !replay) return;
+  if (cur && cur.dataset.t === text) return;
   $('#ttl').setAttribute('aria-label', text);
   const w = document.createElement('span');
-  w.className = 'w'; w.dataset.t = text; w.setAttribute('aria-hidden', 'true');
-  w.innerHTML = [...text].map((ch, i) => `<span class="ch" style="--i:${i}">${ch === ' ' ? '&nbsp;' : ch}</span>`).join('');
-  if (replay && !REDUCE) { box.replaceChildren(w); w.classList.add('in'); setTimeout(() => w.classList.remove('in'), 70 + text.length * 18 + 650); return; }
+  w.className = 'w'; w.dataset.t = text; w.setAttribute('aria-hidden', 'true'); w.textContent = text;
   if (!cur || REDUCE) { box.replaceChildren(w); return; }
   box.querySelectorAll('.w.out').forEach(x => x.remove());
-  [...cur.children].forEach((c, i) => c.style.setProperty('--i', i));
   cur.classList.remove('in'); cur.classList.add('out'); w.classList.add('in');
   box.appendChild(w);
-  setTimeout(() => cur.remove(), 700);
-  setTimeout(() => w.classList.remove('in'), 70 + text.length * 18 + 650);
+  setTimeout(() => cur.remove(), 160);
 }
 
 /* ============ Paginaovergang ============
-   axis: tussen tabbladen schuift de oude pagina een stukje weg en komt de nieuwe vanaf de
-         andere kant in beeld (richting = volgorde in de onderbalk).
-   push: Instellingen schuift er van rechts overheen; sluiten schuift hem terug. */
-let ghost = null;
-function pageTransition(update, kind, dir, fromX = 0) {
+   De nieuwe pagina verschijnt met een kleine verschuiving. Op de telefoon volgt die de richting van
+   de onderbalk, op de computer komt hij iets omhoog. Oud en nieuw lopen nooit door elkaar. */
+function pageTransition(update, kind, dir) {
   const view = $('#view');
-  if (ghost) { ghost.remove(); ghost = null; }
   view.getAnimations().forEach(a => a.cancel());
-  if (REDUCE) { view.style.transform = ''; update(); return; }
-
-  // De oude pagina gaat mee in een "spook"-laag op precies dezelfde plek in beeld
-  const y = scrollY, g = document.createElement('div'), inner = document.createElement('div');
-  g.className = 'page-out'; g.inert = true; g.setAttribute('aria-hidden', 'true');
-  g.style.cssText = `top:${view.offsetTop}px;left:${view.offsetLeft}px;width:${view.offsetWidth}px`;
-  inner.style.marginTop = -y + 'px';
-  inner.append(...view.childNodes); g.appendChild(inner);
   view.style.transform = '';
-  view.parentNode.appendChild(g); ghost = g;
-
   update();
-
-  const W = view.offsetWidth, E = 'cubic-bezier(.22,1,.36,1)';
-  let outA, inA;
-  if (kind === 'fade') {
-    outA = g.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 130, easing: 'linear', fill: 'forwards' });
-    inA = view.animate([{ transform: 'translateY(10px)', opacity: 0 }, { transform: 'none', opacity: 1 }],
-      { duration: 420, delay: 50, easing: E, fill: 'backwards' });
-  } else if (kind === 'axis') {
-    const D = 56;
-    outA = g.animate([{ transform: `translateX(${fromX}px)`, opacity: 1 }, { transform: `translateX(${fromX - dir * D}px)`, opacity: 0 }],
-      { duration: 200, easing: 'cubic-bezier(.4,0,1,1)', fill: 'forwards' });
-    inA = view.animate([{ transform: `translateX(${dir * D}px)`, opacity: 0 }, { transform: 'none', opacity: 1 }],
-      { duration: 420, delay: 70, easing: E, fill: 'backwards' });
-  } else if (dir > 0) {   // Instellingen in
-    g.style.zIndex = 0; view.style.zIndex = 1;
-    outA = g.animate([{ transform: `translateX(${fromX}px)`, opacity: 1 }, { transform: `translateX(${-W * .28}px)`, opacity: 0 }],
-      { duration: 460, easing: E, fill: 'forwards' });
-    inA = view.animate([{ transform: `translateX(${W}px)` }, { transform: 'none' }], { duration: 460, easing: E });
-  } else {                // Instellingen uit
-    g.style.zIndex = 2;
-    outA = g.animate([{ transform: `translateX(${fromX}px)` }, { transform: `translateX(${W + 24}px)` }],
-      { duration: 420, easing: E, fill: 'forwards' });
-    inA = view.animate([{ transform: `translateX(${-W * .28}px)`, opacity: 0 }, { transform: 'none', opacity: 1 }],
-      { duration: 460, easing: E });
-  }
-  outA.finished.then(() => { if (ghost === g) { g.remove(); ghost = null; } }).catch(() => { });
-  inA.finished.then(() => { view.style.zIndex = ''; }).catch(() => { });
+  if (REDUCE) return;
+  view.animate([{ transform: kind === 'fade' ? 'translateY(6px)' : `translateX(${dir * 16}px)`, opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 280, easing: 'cubic-bezier(.22,1,.36,1)' });
 }
 
 /* ============ Swipen tussen tabbladen ============
@@ -478,9 +434,9 @@ function pageTransition(update, kind, dir, fromX = 0) {
     if (mode !== 'x') return;
     const v = view(), speed = Math.abs(dx) / (performance.now() - t0), to = target(dx);
     if (to && (Math.abs(dx) > innerWidth * 0.28 || (speed > 0.5 && Math.abs(dx) > 40))) { v.style.opacity = ''; return go(to, { fromX: dx }); }
-    v.style.transition = 'transform .45s cubic-bezier(.22,1,.36,1), opacity .3s';
+    v.style.transition = 'transform .32s cubic-bezier(.22,1,.36,1), opacity .2s';
     v.style.transform = ''; v.style.opacity = '';
-    setTimeout(() => { v.style.transition = ''; }, 460);
+    setTimeout(() => { v.style.transition = ''; }, 340);
   };
   addEventListener('pointerup', end); addEventListener('pointercancel', end);
 })();
@@ -575,7 +531,7 @@ deskMQ.addEventListener?.('change', () => { entering = true; render(); paintSync
 /* Maandlabel schuift een klein stukje mee in de richting waarin je bladert */
 function nudgeLabel(dir) {
   if (REDUCE || !dir) return;
-  document.querySelectorAll('.pn-l').forEach(el => el.animate([{ transform: `translateX(${dir * 10}px)`, opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 320, easing: 'cubic-bezier(.22,1,.36,1)' }));
+  document.querySelectorAll('.pn-l').forEach(el => el.animate([{ transform: `translateX(${dir * 6}px)`, opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 240, easing: 'cubic-bezier(.22,1,.36,1)' }));
 }
 const cmpDir = (a, b) => Math.sign(a.localeCompare(b));
 
@@ -1020,7 +976,7 @@ function txSheet({ type = 'out', tx = null, rec = null, forceRep = false, date =
     if (k === 'del') st.amt = st.amt.slice(0, -1);
     else if (k === ',') { if (!st.amt.includes(',')) st.amt = (st.amt || '0') + ','; }
     else { const [w, d] = st.amt.split(','); if (d !== undefined ? d.length >= 2 : (w || '').length >= 7) return; st.amt = st.amt === '0' ? k : st.amt + k; }
-    const ab = $('#amtBig'); ab.innerHTML = amtHTML(); ab.classList.remove('bump'); void ab.offsetWidth; ab.classList.add('bump'); $('#amtNext').disabled = !(val() > 0);
+    const ab = $('#amtBig'); ab.innerHTML = amtHTML(); $('#amtNext').disabled = !(val() > 0);
   };
   const TT = [['out', 'Uitgave'], ['in', 'Inkomst'], ...(spaarAccs().length || st.type === 'tr' ? [['tr', 'Overboeken']] : [])];
   const ti = () => Math.max(0, TT.findIndex(([k]) => k === st.type));
@@ -1700,7 +1656,7 @@ function refreshDates(root = document) {
 function pageSlide(dir) {
   if (REDUCE) return;
   document.querySelectorAll('#dialog .cal-grid, #dialog .mp-grid, #dialog .cal-h b').forEach(el => el.animate(
-    [{ transform: `translateX(${dir * 14}px)`, opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 300, easing: 'cubic-bezier(.22,1,.36,1)' }));
+    [{ transform: `translateX(${dir * 12}px)`, opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 240, easing: 'cubic-bezier(.22,1,.36,1)' }));
 }
 function pickDate(btn) {
   const inp = $('#' + btn.dataset.pick), week = btn.dataset.week === '1', optional = btn.dataset.opt === '1';
@@ -2059,36 +2015,7 @@ const lenis = !REDUCE && window.Lenis ? new Lenis({ lerp: 0.1, smoothWheel: true
 if (lenis) { const raf = t => { lenis.raf(t); requestAnimationFrame(raf); }; requestAnimationFrame(raf); }
 function scrollTop() { lenis ? lenis.scrollTo(0, { immediate: true }) : window.scrollTo({ top: 0 }); }
 /* Nog eens op het actieve tabblad tikken: rustig terug naar boven */
-function smoothTop() { lenis ? lenis.scrollTo(0, { duration: 0.8 }) : window.scrollTo({ top: 0, behavior: REDUCE ? 'auto' : 'smooth' }); }
-
-/* Scroll-reveal: wat onder de vouw staat schuift pas in beeld als je erheen scrolt */
-/* Op de telefoon zit de navbar onderin: pas starten als iets er een stukje boven uitkomt */
-function visBottom() {
-  const n = !isDesk() && document.querySelector('.nav');
-  return n ? n.getBoundingClientRect().top : innerHeight;
-}
-let io = null, ioMargin = -1;
-function getIO() {
-  if (!('IntersectionObserver' in window) || REDUCE) return null;
-  const m = Math.round(innerHeight - visBottom() + innerHeight * 0.06);
-  if (io && m === ioMargin) return io;
-  io?.disconnect(); ioMargin = m;
-  io = new IntersectionObserver(es => es.forEach(e => {
-    if (!e.isIntersecting) return; e.target.classList.add('in'); io.unobserve(e.target);
-    // ook alles wat je bent voorbijgeschoten (snelle sprong) meteen tonen
-    document.querySelectorAll('.rv:not(.in)').forEach(x => { if (x.getBoundingClientRect().bottom < 0) { x.classList.add('in'); io.unobserve(x); } });
-  }), { rootMargin: `0px 0px -${m}px 0px` });
-  document.querySelectorAll('.rv:not(.in)').forEach(x => io.observe(x)); // wat nog wachtte, opnieuw volgen
-  return io;
-}
-function reveal(root) {
-  const io = getIO(); if (!io) return;
-  const vb = visBottom();
-  root.querySelectorAll('.tile, .sec-h, #view > .card, .list > .row').forEach((el, i) => {
-    if (el.getBoundingClientRect().top < vb) return; // al zichtbaar: valt onder de instap-animatie
-    el.classList.add('rv'); el.style.setProperty('--rd', (i % 2) * 0.06 + 's'); io.observe(el);
-  });
-}
+function smoothTop() { lenis ? lenis.scrollTo(0, { duration: 0.5 }) : window.scrollTo({ top: 0, behavior: REDUCE ? 'auto' : 'smooth' }); }
 
 /* Navigatie: lime pil die naar het actieve tabblad glijdt */
 function moveNavPill() {
@@ -2172,7 +2099,6 @@ const Lock = {
     const el = $('#lock'), bio = this.cfg.cred && this.bioOk;
     // Restjes van een vorige intro opruimen (als je heel snel opnieuw vergrendelt)
     el.getAnimations({ subtree: true }).forEach(a => a.cancel()); el.style.pointerEvents = '';
-    document.querySelectorAll('.lk-disc').forEach(f => f.remove()); document.querySelector('.app')?.classList.remove('intro-app');
     [document.querySelector('.app'), $('#nav')].forEach(t => t?.getAnimations().forEach(a => a.cancel()));
     el.innerHTML = `<div class="lk-box" role="dialog" aria-modal="true" aria-label="Centje is vergrendeld">
       <img src="icons/icon.svg" alt="" width="64" height="64" class="lk-logo">
@@ -2269,77 +2195,29 @@ const Lock = {
       if (this.locked && this.cfg?.cred && this.bioOk && !$('#lkBio')) this.show();
       if (V.view === 'set') render();
     });
-    if (this.on()) this.show(); else document.documentElement.classList.remove('locked');
+    if (this.on()) this.show(); else { document.documentElement.classList.remove('locked'); appIntro(); }
   }
 };
 
-/* ============ Intro: van slot naar app ============
-   Eenvoudig en kort, op telefoon en pc hetzelfde:
-   1. Tekst en knoppen van het slot faden rustig weg; het logo blijft staan.
-   2. Vanuit het logo groeit één gevulde lime cirkel tot hij het scherm vult.
-   3. Daarin gaat de app als cirkel open, vanuit hetzelfde punt.
-   4. Daarna de gewone opbouw van het scherm (begroeting, kaarten, bedragen, grafieken, menubalk). */
-const EASE_OUT = 'cubic-bezier(.22,1,.36,1)', EASE_PORTAL = 'cubic-bezier(.65,0,.25,1)';
-function unlockIntro(el, done) {
-  const logo = el.querySelector('.lk-logo'), lr = logo?.getBoundingClientRect();
-  const vw = innerWidth, vh = innerHeight;
-  const cx = lr?.width ? lr.left + lr.width / 2 : vw / 2, cy = lr?.width ? lr.top + lr.height / 2 : vh / 2;
-  const far = Math.hypot(Math.max(cx, vw - cx), Math.max(cy, vh - cy)) + 20;   // tot de verste hoek
-  const app = document.querySelector('.app'), nav = $('#nav');
-  el.style.pointerEvents = 'none';
-  app.classList.add('intro-app');   // app boven de cirkel, met eigen achtergrond
-  document.documentElement.classList.remove('locked');
-
-  // 1. Slot rustig weg (achtergrond iets later, zodat de cirkel eronder zichtbaar wordt)
-  el.querySelectorAll('.lk-box > :not(.lk-logo)').forEach(n => n.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 280, easing: 'ease', fill: 'forwards' }));
-  // Het logo komt een stukje naar je toe terwijl het verdwijnt (je beweegt naar voren)
-  logo?.animate([{ opacity: 1, transform: 'scale(1)' }, { opacity: 0, transform: 'scale(1.3)' }], { duration: 520, delay: 150, easing: 'cubic-bezier(.4,0,.6,1)', fill: 'forwards' });
-  el.animate([{ backgroundColor: getComputedStyle(el).backgroundColor }, { backgroundColor: 'rgba(0,0,0,0)' }], { duration: 10, delay: 150, fill: 'forwards' });
-
-  // 2. Eén lime cirkel vanuit het logo
-  const D = far * 2, mk = cls => { const n = document.createElement('div'); n.className = cls;
-    Object.assign(n.style, { width: D + 'px', height: D + 'px', left: cx - far + 'px', top: cy - far + 'px' }); document.body.appendChild(n); return n; };
-  const d = mk('lk-disc lime');
-  d.animate([{ transform: `scale(${(lr?.width || 64) / 2 / far})` }, { transform: 'scale(1)' }], { duration: 700, delay: 120, easing: EASE_PORTAL, fill: 'both' });
-
-  // 3. De app gaat als cirkel open vanuit hetzelfde punt en komt van net achter het scherm naar voren
-  const P0 = 560, PD = 800, S0 = .88;
-  [app, nav].forEach(t => {
-    if (!t) return;
-    const r = t.getBoundingClientRect(), ox = cx - r.left, oy = cy - r.top, o = `${ox}px ${oy}px`;
-    t.animate([{ clipPath: `circle(0px at ${o})`, scale: String(S0), filter: 'blur(4px)', transformOrigin: o },
-      { clipPath: `circle(${far}px at ${o})`, scale: '1', filter: 'blur(0px)', transformOrigin: o }],
-      { duration: PD, delay: P0, easing: EASE_PORTAL, fill: 'backwards' });
-  });
-  // Diepte: de lime cirkel schuift langs je heen (wordt nog iets groter) ...
-  d.animate([{ scale: '1' }, { scale: '1.15' }], { duration: PD, delay: P0, easing: EASE_PORTAL, fill: 'both' });
-  // ... en de opening werpt een zachte schaduw op het lime (groeit precies mee met de opening)
-  const sh = mk('lk-disc lk-shade');
-  sh.animate([0, .2, .4, .6, .8, 1].map(p => ({ transform: `scale(${Math.max(.001, p * (S0 + (1 - S0) * p))})`, offset: p })),
-    { duration: PD, delay: P0, easing: EASE_PORTAL, fill: 'both' });
-
-  // 4. Opbouw van het scherm zodra de cirkel opengaat
-  setTimeout(appIntro, P0 + 100);
-  setTimeout(() => { d.remove(); sh.remove(); app.classList.remove('intro-app'); el.style.pointerEvents = ''; done(); }, P0 + PD + 40);
-}
-/* De app opnieuw laten binnenkomen, alsof hij net opent (zelfde gegevens, geen nieuwe opbouw) */
+/* ============ Intro ============
+   Bij het openen en na het ontgrendelen hetzelfde: het menu en de inhoud verschijnen één keer rustig. */
+let startT = 0;
 function appIntro() {
+  const html = document.documentElement, view = $('#view');
   if (REDUCE) return;
-  const view = $('#view'), desk = isDesk();
-  setTitle(V.view === 'home' ? greeting() : TITLES[V.view] || '', true);
-  // Kaarten en rijen: de bestaande trapsgewijze instap
-  view.classList.remove('enter'); void view.offsetWidth; view.classList.add('enter');
-  // Grafieken en balken opnieuw laten groeien
-  view.querySelectorAll('.code i, .cols i, .dc-b i, .cbar-t i, .acc-bar i').forEach(n => n.getAnimations().forEach(a => { a.currentTime = 0; a.play(); }));
-  // Bedragen tellen op vanaf nul
-  view.querySelectorAll('.count').forEach(c => PREV.delete(c.dataset.k));
-  setTimeout(() => animateCounts(view), 180);
-  // Menubalk (telefoon: van onder, desktop: zijbalk van links) en de bediening bovenin
-  $('#nav').animate(desk ? [{ translate: '-28px 0', opacity: 0 }, { translate: '0 0', opacity: 1 }] : [{ translate: '0 36px', opacity: 0 }, { translate: '0 0', opacity: 1 }],
-    { duration: 760, delay: desk ? 60 : 260, easing: EASE_OUT, fill: 'backwards' });
-  $('#topX')?.animate([{ translate: '0 -10px', opacity: 0 }, { translate: '0 0', opacity: 1 }], { duration: 620, delay: 200, easing: EASE_OUT, fill: 'backwards' });
-  $('#topBtn')?.animate([{ scale: '.6', opacity: 0 }, { scale: '1', opacity: 1 }], { duration: 560, delay: 320, easing: 'cubic-bezier(.34,1.56,.64,1)', fill: 'backwards' });
+  clearTimeout(startT);
+  html.classList.remove('start'); view.classList.remove('enter'); void view.offsetWidth;
+  html.classList.add('start'); view.classList.add('enter');
+  startT = setTimeout(() => html.classList.remove('start'), 900);
   setTimeout(moveNavPill, 50);
+}
+/* Eerst het slot weg, dan pas de app erin: zo staan er nooit twee schermen door elkaar */
+function unlockIntro(el, done) {
+  el.style.pointerEvents = 'none';
+  el.querySelector('.lk-box').animate([{ opacity: 1 }, { opacity: 0 }], { duration: 130, easing: 'ease-out', fill: 'forwards' }).finished.then(() => {
+    el.style.pointerEvents = '';
+    if (!Lock.locked) { document.documentElement.classList.remove('locked'); done(); appIntro(); }
+  }).catch(() => { });
 }
 
 /* Instellingen: wachtwoord instellen of wijzigen. Wijzigen of uitzetten vraagt eerst het huidige wachtwoord. */
