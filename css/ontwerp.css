@@ -159,3 +159,6 @@ body:not([data-view="set"]) #view :is(.list,.cbars){border-top:1px solid var(--h
 /* ---------- Volledig scherm: ruimte voor de ronde hoeken ---------- */
 :root{--t:env(safe-area-inset-top,0px);--b:env(safe-area-inset-bottom,0px)}
 @media (display-mode:fullscreen) and (max-width:1099px){:root{--t:max(env(safe-area-inset-top,0px),14px);--b:max(env(safe-area-inset-bottom,0px),8px)}}
+
+/* Naamsvermelding onderaan Instellingen */
+#view .bron{margin:14px 0 0;text-align:center;font-size:12.5px;column-span:all}#view .bron a{display:inline-block;padding:8px;color:var(--muted);text-decoration:none}#view .bron a:hover{text-decoration:underline}

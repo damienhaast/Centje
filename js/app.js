@@ -1628,7 +1628,8 @@ function vSettings() {
     <p class="note">Een back-up is een bestand met al je gegevens. Importeren vervangt wat er nu in de app staat. Een loonweken-bestand vervangt alleen je loonweken.</p>
     <input type="file" id="sFile" accept="application/json,.json" hidden>
   </section>
-  <button class="btn ghost full" id="sReset">Alles wissen</button>`;
+  <button class="btn ghost full" id="sReset">Alles wissen</button>
+  <p class="bron"><a href="https://www.flaticon.com/uicons" target="_blank" rel="noopener noreferrer">Uicons by Flaticon</a></p>`;
 }
 
 function bindSettings() {
