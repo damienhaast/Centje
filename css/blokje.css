@@ -429,3 +429,8 @@ html .card:has(> .big) .big:not(#_),html .sheet .big:not(#_){font-size:30px}.leg
 
 /* Account onderin de zijbalk */
 @media (min-width:1100px){#navUser{margin-top:auto}}
+/* Schakelaar in de witte kaart van de donkere stand: gekozen knop goed zichtbaar */
+html[data-theme="dark"] .card:has(> .big) .seg:not(#_){background:#dfe1e4}
+html[data-theme="dark"] .card:has(> .big) .seg:not(#_) .seg-thumb{background:#17181b}
+html[data-theme="dark"] .card:has(> .big) .seg:not(#_) button{color:#5d6068}
+html[data-theme="dark"] .card:has(> .big) .seg:not(#_) button.on{color:#fff}

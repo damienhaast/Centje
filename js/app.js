@@ -160,7 +160,7 @@ S = normalize(S);
 writeLocal();
 /* Thema is per apparaat en wordt niet gesynchroniseerd */
 let THEME = 'auto';
-try { THEME = localStorage.getItem('geld-theme') || 'light'; } catch (e) { }
+try { THEME = localStorage.getItem('geld-theme') || 'auto'; } catch (e) { }
 
 function writeLocal() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { toast('Opslaan mislukt'); } }
 function save() { writeLocal(); Sync.changed(); }

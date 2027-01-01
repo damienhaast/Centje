@@ -5,12 +5,14 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" media="(min-width: 1100px)" content="#dfe1e4">
 <meta name="theme-color" media="(max-width: 1099.98px)" content="#ffffff">
+<meta name="color-scheme" content="light dark">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Centje">
 <meta name="description" content="Persoonlijk overzicht van inkomsten, uitgaven, abonnementen en loon.">
 <title>Centje</title>
+<script>/* Licht of donker al voor het eerste beeld, net als Blokje */try{var t=localStorage.getItem("geld-theme")||"auto",d=t=="dark"||t!="light"&&matchMedia("(prefers-color-scheme: dark)").matches,m=document.querySelectorAll("meta[name=theme-color]");if(d){document.documentElement.dataset.theme="dark";m[0].content="#0d0e0f";m[1].content="#1d1e21"}}catch(e){}</script>
 <script>try{var l=JSON.parse(localStorage.getItem("centje-lock"));if(l&&l.hash)document.documentElement.classList.add("locked")}catch(e){}</script>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
