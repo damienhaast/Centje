@@ -12,7 +12,7 @@ const FREQ = { week: 'Wekelijks', maand: 'Maandelijks', jaar: 'Jaarlijks' };
    Naam in de app → naam bij Flaticon. Zo hoeft de rest van de code alleen icon('naam') te kennen. */
 const ICONS = {
   // onderbalk: elk tabblad een eigen vorm, zonder overlap met de categorieën
-  home: 'house-blank', list: 'exchange', cal: 'calendar-lines', clock: 'clock',
+  home: 'house-blank', list: 'exchange', cal: 'calendar-lines', rijen: 'table-rows', clock: 'clock',
   plus: 'plus', repeat: 'arrows-repeat',
   up: 'arrow-small-up', down: 'arrow-small-down', sliders: 'settings-sliders',
   right: 'angle-small-right', left: 'angle-small-left', chev: 'angle-small-down', more: 'menu-dots',
@@ -36,7 +36,7 @@ const CAT_ICONS = {
   brief: 'Werk', euro: 'Euro', bank: 'Bank', receipt: 'Bon', chart: 'Beleggen', shield: 'Verzekering', gift: 'Cadeau', charity: 'Goed doel', star: 'Ster'
 };
 /* De klasse fi-rr-… bepaalt in blokje.css de kleur, de tekening zelf staat in iconen.js */
-const icon = (n, cls = 'i') => `<svg class="fi fi-rr-${ICONS[n] || ICONS.more} ${cls}" viewBox="0 0 24 24" aria-hidden="true">${TEKENING[n] || TEKENING.more}</svg>`;
+const icon = (n, cls = 'i') => `<svg class="fi fi-rr-${ICONS[n] || ICONS.more} ${cls}" viewBox="0 0 24 24" aria-hidden="true"><path d="${TEKENING[n] || TEKENING.more}"/></svg>`;
 
 /* Standaardcategorieën. Wat je zelf toevoegt, aanpast of verwijdert staat in S.cats. */
 const OUT = {

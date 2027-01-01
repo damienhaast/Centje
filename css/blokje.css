@@ -202,10 +202,9 @@ dialog.quick{width:min(620px,calc(100vw - 24px));margin:14vh auto auto;padding:0
    Verfijning: iconen, maten, uitlijning en beweging
    ========================================================= */
 /* ---------- Iconen (getekend in iconen.js) ---------- */
-.fi.i{display:block;width:1.18em;height:1.18em;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;overflow:visible}
-.fi.s{font-size:14px}.fi.xs{font-size:12px;stroke-width:2}
-.fi-rr-menu-dots{stroke-width:2.6!important}
-.tr-d .fi{width:11px;height:11px;stroke-width:2.6}
+.fi.i{display:block;width:1.18em;height:1.18em;fill:currentColor;overflow:visible}
+.fi.s{font-size:14px}.fi.xs{font-size:12px}
+.tr-d .fi{width:11px;height:11px}
 .keys .fi{font-size:22px}.nv .fi{width:18px;height:18px}
 :root[data-theme="dark"] .lk-logo{filter:invert(1)}
 
@@ -318,9 +317,9 @@ dialog.quick{width:min(620px,calc(100vw - 24px));margin:14vh auto auto;padding:0
 :root{--hov:light-dark(#0000000b,#ffffff12);--veldrand:light-dark(#cfd1d6,#4a4d54);--spoor:light-dark(#e3e4e8,#37393f);--line2:light-dark(#eeeff2,#2a2b2f)}
 body{font-size:14px;line-height:1.4}
 /* Iconen */
-.fi.i{width:18px;height:18px;font-size:18px;stroke-width:1.7}.fi.s{width:16px;height:16px}.fi.xs{width:15px;height:15px}
+.fi.i{width:18px;height:18px;font-size:18px}.fi.s{width:16px;height:16px}.fi.xs{width:15px;height:15px}
 .nv .fi{width:17px;height:17px}.zoek .fi{width:16px;height:16px}.vk .fi{width:15px;height:15px}.brand .sib .fi{width:17px;height:17px}
-.tr-d .fi{width:12px;height:12px;stroke-width:2}.keys .fi{width:24px;height:24px}
+.tr-d .fi{width:12px;height:12px;stroke:currentColor;stroke-width:.7}.keys .fi{width:24px;height:24px}
 /* Icoonvakje: 24 px met een icoon van 15 */
 .av,.desk .av,.t-ic,.cbar-i{width:24px;height:24px;border-radius:8px;flex:none}:is(.av,.t-ic,.cbar-i) .fi{width:15px;height:15px}
 .av img{border-radius:8px}
